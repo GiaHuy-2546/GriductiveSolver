@@ -8,6 +8,11 @@ Kèm theo một hàm mock đơn giản để test gameplay 4.1 khi chưa làm 4.
 """
 
 
+from dataclasses import dataclass
+import time
+from typing import Optional
+
+
 # =============================================================================
 # PHẦN 4.2: TỰ ĐỘNG BIỂU DIỄN LOGIC VÀ MÃ HÓA CNF (10 ĐIỂM)
 # =============================================================================
@@ -59,21 +64,249 @@ def build_kb(revealed_clues: list, proved_statuses: dict, var_map: dict) -> list
 # PHẦN 4.3: DPLL SAT SOLVER (10 ĐIỂM)
 # =============================================================================
 
-def dpll_solve(clauses: list[list[int]], num_vars: int):
+@dataclass
+class SolverStats:
+    """
+    Lưu trữ các thông số (metrics) khi chạy DPLL SAT Solver:
+    - decisions: số lần chọn biến phân nhánh (branching)
+    - propagations: số lần lan truyền đơn vị (unit propagation)
+    - backtracks: số lần quay lui khi nhánh thử nghiệm thất bại (UNSAT)
+    - runtime: thời gian thực thi (giây), đo bằng time.perf_counter()
+    """
+    decisions: int = 0
+    propagations: int = 0
+    backtracks: int = 0
+    runtime: float = 0.0
+
+
+def simplify_clauses(clauses: list[list[int]], literal: int) -> Optional[list[list[int]]]:
+    """
+    Rút gọn tập mệnh đề khi gán `literal` = True:
+    - Xóa mọi mệnh đề chứa `literal` (đã thỏa mãn).
+    - Xóa `-literal` khỏi mọi mệnh đề chứa `-literal`.
+    - Nếu xuất hiện mệnh đề rỗng [] -> Phát hiện mâu thuẫn (Conflict), trả về None.
+    """
+    neg_literal = -literal
+    new_clauses: list[list[int]] = []
+
+    for clause in clauses:
+        if literal in clause:
+            # Mệnh đề đã True -> bỏ qua (xóa khỏi tập mệnh đề)
+            continue
+        if neg_literal in clause:
+            reduced = [lit for lit in clause if lit != neg_literal]
+            if len(reduced) == 0:
+                # Conflict Detection: mệnh đề rỗng [] -> vô nghiệm
+                return None
+            new_clauses.append(reduced)
+        else:
+            new_clauses.append(clause)
+
+    return new_clauses
+
+
+def unit_propagate(
+    clauses: list[list[int]],
+    assignment: dict[int, bool],
+    stats: SolverStats
+) -> tuple[Optional[list[list[int]]], dict[int, bool]]:
+    """
+    (1) Unit Propagation & (2) Conflict Detection:
+    Lặp cho đến khi không còn mệnh đề đơn (unit clause [L]) nào trong tập mệnh đề:
+    - Phát hiện mâu thuẫn nếu có mệnh đề rỗng [].
+    - Khi gặp unit clause [L], gán biến tương ứng sao cho L = True,
+      tăng stats.propagations += 1, và rút gọn tập mệnh đề.
+    """
+    current_clauses = [list(c) for c in clauses]
+    current_assignment = assignment.copy()
+
+    # Kiểm tra ngay nếu ban đầu đã có mệnh đề rỗng
+    if any(len(c) == 0 for c in current_clauses):
+        return None, current_assignment
+
+    while True:
+        # Tìm unit clause đầu tiên (chỉ chứa đúng 1 literal)
+        unit_literal: Optional[int] = None
+        for clause in current_clauses:
+            if len(clause) == 1:
+                unit_literal = clause[0]
+                break
+
+        if unit_literal is None:
+            # Không còn unit clause nào nữa
+            break
+
+        var = abs(unit_literal)
+        val = unit_literal > 0
+
+        # Kiểm tra xung đột nếu biến đã được gán giá trị ngược lại
+        if var in current_assignment and current_assignment[var] != val:
+            return None, current_assignment
+
+        current_assignment[var] = val
+        stats.propagations += 1
+
+        # Rút gọn tập mệnh đề theo unit_literal
+        current_clauses = simplify_clauses(current_clauses, unit_literal)
+        if current_clauses is None:
+            # Phát hiện mâu thuẫn (xuất hiện mệnh đề rỗng [])
+            return None, current_assignment
+
+    return current_clauses, current_assignment
+
+
+def select_unassigned_variable(
+    clauses: list[list[int]],
+    assignment: dict[int, bool],
+    num_vars: int,
+    heuristic: str = "min_var"
+) -> int:
+    """
+    (3) Deterministic Variable Selection (Chọn biến tất định):
+    - 'min_var': Chọn biến chưa được gán có số thứ tự (ID) nhỏ nhất.
+    - 'moms': Chọn biến xuất hiện nhiều nhất trong các mệnh đề ngắn nhất
+              (Maximum Occurrences in clauses of Minimum Size), nếu hòa thì lấy ID nhỏ hơn.
+    """
+    if heuristic == "moms" and clauses:
+        min_len = min(len(c) for c in clauses)
+        counts: dict[int, int] = {}
+        for clause in clauses:
+            if len(clause) == min_len:
+                for lit in clause:
+                    var = abs(lit)
+                    if var not in assignment:
+                        counts[var] = counts.get(var, 0) + 1
+        if counts:
+            # Sắp xếp giảm dần theo số lần xuất hiện, tăng dần theo ID biến để đảm bảo tất định
+            return min(counts.keys(), key=lambda v: (-counts[v], v))
+
+    # Mặc định: lấy tập các biến chưa gán xuất hiện trong các mệnh đề còn lại
+    unassigned_in_clauses = {
+        abs(lit)
+        for clause in clauses
+        for lit in clause
+        if abs(lit) not in assignment
+    }
+    if unassigned_in_clauses:
+        return min(unassigned_in_clauses)
+
+    # Dự phòng: lấy biến nhỏ nhất trong phạm vi 1..num_vars chưa được gán
+    for v in range(1, num_vars + 1):
+        if v not in assignment:
+            return v
+
+    raise ValueError("Không còn biến chưa gán để lựa chọn.")
+
+
+def _dpll_recursive(
+    clauses: list[list[int]],
+    assignment: dict[int, bool],
+    num_vars: int,
+    stats: SolverStats,
+    heuristic: str = "min_var"
+) -> tuple[bool, Optional[dict[int, bool]]]:
+    """
+    Hàm đệ quy thực hiện thuật toán DPLL:
+    1. Lan truyền đơn vị (Unit Propagation) & Phát hiện mâu thuẫn (Conflict Detection).
+    2. Kiểm tra điều kiện dừng SAT (tập mệnh đề rỗng).
+    3. Chọn biến tất định (Deterministic Variable Selection).
+    4. Phân nhánh đệ quy (Recursive Branching) & Quay lui (Backtracking).
+    """
+    # Bước 1 & 2: Unit Propagation và Conflict Detection
+    simplified_clauses, current_assignment = unit_propagate(clauses, assignment, stats)
+    if simplified_clauses is None:
+        # Mâu thuẫn (Conflict) -> UNSAT ở nhánh này
+        return False, None
+
+    # Bước 5: Nếu tập mệnh đề trở thành rỗng -> Tất cả mệnh đề đã thỏa mãn (SAT)
+    if len(simplified_clauses) == 0:
+        return True, current_assignment
+
+    # Bước 3: Chọn 1 biến chưa được gán một cách tất định
+    var = select_unassigned_variable(simplified_clauses, current_assignment, num_vars, heuristic)
+
+    # Bước 4: Phân nhánh đệ quy (Recursive Branching) và Quay lui (Backtracking)
+    stats.decisions += 1
+
+    # Nhánh 1: Giả sử var = True (thêm [var] vào tập mệnh đề)
+    sat, result_assignment = _dpll_recursive(
+        simplified_clauses + [[var]],
+        current_assignment,
+        num_vars,
+        stats,
+        heuristic
+    )
+    if sat:
+        return True, result_assignment
+
+    # Nhánh 1 thất bại (UNSAT) -> Quay lui (Backtrack) và thử Nhánh 2: giả sử var = False (thêm [-var])
+    stats.backtracks += 1
+    return _dpll_recursive(
+        simplified_clauses + [[-var]],
+        current_assignment,
+        num_vars,
+        stats,
+        heuristic
+    )
+
+
+def dpll_solve(
+    clauses: list[list[int]],
+    num_vars: int,
+    heuristic: str = "min_var"
+) -> tuple[bool, Optional[dict[int, bool]], SolverStats]:
     """
     TODO [4.3]: Cài đặt thuật toán DPLL đầy đủ gồm:
     1. Unit propagation (lan truyền mệnh đề đơn)
     2. Conflict detection (phát hiện xung đột)
     3. Deterministic variable selection (chọn biến tất định)
     4. Recursive branching & backtracking (nhánh đệ quy và quay lui)
-    5. Trả về SAT (kèm assignment) hoặc UNSAT
+    5. Trả về SAT (kèm complete assignment) hoặc UNSAT
     6. Ghi nhận: decisions, propagations, backtracks, runtime
+
+    Returns:
+        tuple[bool, Optional[dict[int, bool]], SolverStats]:
+            - is_sat: True nếu SAT, False nếu UNSAT.
+            - assignment: dict ánh xạ {var_id: bool} cho toàn bộ biến (1..max_var) nếu SAT,
+                          hoặc None nếu UNSAT.
+            - stats: đối tượng SolverStats chứa decisions, propagations, backtracks, runtime.
     """
-    # TODO: [4.3] Sinh viên tự cài đặt thuật toán DPLL ở đây
-    pass
+    stats = SolverStats()
+    start_time = time.perf_counter()
+
+    # Xác định tổng số biến (bao gồm cả biến phụ nếu có trong clauses)
+    max_var = num_vars
+    for clause in clauses:
+        for lit in clause:
+            if abs(lit) > max_var:
+                max_var = abs(lit)
+
+    is_sat, partial_assignment = _dpll_recursive(
+        clauses=clauses,
+        assignment={},
+        num_vars=max_var,
+        stats=stats,
+        heuristic=heuristic
+    )
+
+    complete_assignment: Optional[dict[int, bool]] = None
+    if is_sat and partial_assignment is not None:
+        # Điền giá trị mặc định (False) cho các biến tự do chưa được gán để tạo Complete Assignment
+        complete_assignment = {
+            v: partial_assignment.get(v, False)
+            for v in range(1, max_var + 1)
+        }
+
+    stats.runtime = time.perf_counter() - start_time
+    return is_sat, complete_assignment, stats
 
 
-def check_entailment(kb_clauses: list[list[int]], num_vars: int, target_var: int):
+def check_entailment(
+    kb_clauses: list[list[int]],
+    num_vars: int,
+    target_var: int,
+    heuristic: str = "min_var"
+) -> str:
     """
     TODO [4.3]: Kiểm tra hệ quả logic (entailment) theo Mục 3.4:
     - KB |=  C_i <==> KB & ~C_i is UNSAT  --> Trả về 'CRIMINAL'
@@ -81,8 +314,24 @@ def check_entailment(kb_clauses: list[list[int]], num_vars: int, target_var: int
     - Cả 2 đều SAT                         --> Trả về 'UNKNOWN'
     - KB vô nghiệm                         --> Trả về 'INCONSISTENT'
     """
-    # TODO: [4.3] Sinh viên tự cài đặt suy diễn logic bằng hàm dpll_solve ở đây
-    pass
+    # Kiểm tra KB & ~C_i (giả sử target_var là Innocent / False)
+    sat_when_false, _, _ = dpll_solve(kb_clauses + [[-target_var]], num_vars, heuristic=heuristic)
+
+    # Kiểm tra KB & C_i (giả sử target_var là Criminal / True)
+    sat_when_true, _, _ = dpll_solve(kb_clauses + [[target_var]], num_vars, heuristic=heuristic)
+
+    if not sat_when_false and not sat_when_true:
+        # Cả 2 nhánh đều UNSAT -> Bản thân KB đã mâu thuẫn (vô nghiệm)
+        return "INCONSISTENT"
+    if not sat_when_false:
+        # KB & ~C_i là UNSAT -> KB |= C_i (bắt buộc là CRIMINAL)
+        return "CRIMINAL"
+    if not sat_when_true:
+        # KB & C_i là UNSAT -> KB |= ~C_i (bắt buộc là INNOCENT)
+        return "INNOCENT"
+
+    # Cả hai trường hợp đều SAT -> Chưa đủ cơ sở kết luận
+    return "UNKNOWN"
 
 
 # =============================================================================
