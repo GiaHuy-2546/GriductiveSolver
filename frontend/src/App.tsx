@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { api } from "./api";
+import { api, getSessionId, resetSessionId } from "./api";
 import { CellData, GameState, SettingsConfig, HintResponse } from "./types";
 import { sound } from "./sound";
 import { useTimer } from "./hooks/useTimer";
@@ -378,6 +378,27 @@ export function App() {
     }
   };
 
+  // Reset/Provision a new independent session
+  const handleResetSession = async () => {
+    sound.playClick();
+    try {
+      resetSessionId();
+      const resp = await api.createNewSession(currentLevelId);
+      setGameState(resp.state);
+      setVerdictModalCell(null);
+      setHighlightedCoords([]);
+      setActiveClueId(null);
+      setIsReviewingBoard(false);
+      showToast({
+        type: "success",
+        title: settings.language === "vi" ? "Không gian mới" : "New Session Created",
+        message: settings.language === "vi" ? `Đã tạo phiên chơi riêng: ${resp.session_id}` : `Private room created: ${resp.session_id}`,
+      });
+    } catch {
+      loadInitialData();
+    }
+  };
+
   // Toggle clue highlight
   const handleToggleHighlight = (clueId: string, cells: string[]) => {
     sound.playClick();
@@ -696,6 +717,8 @@ export function App() {
         settings={settings}
         onUpdateSettings={(newVals) => setSettings((s) => ({ ...s, ...newVals }))}
         apiUrl={import.meta.env.VITE_API_URL || ""}
+        sessionId={gameState.session_id || getSessionId()}
+        onResetSession={handleResetSession}
       />
 
       {/* Menu / Help Modal */}

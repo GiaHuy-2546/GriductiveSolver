@@ -1,37 +1,94 @@
 """
-server.py - FastAPI Backend Server for Griductive Game
-======================================================
-Serves the game engine API for local development and Render/Vercel deployment.
+server.py - FastAPI Backend Server for Griductive Game with Multi-Session Isolation
+===================================================================================
+Provides completely independent game engine instances per player/browser session.
+Players do NOT conflict or share state; each has their own isolated session ID.
 Includes multi-level support (3x3, 4x4, 5x5) and CORS configuration.
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header, Response, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
+import time
+import uuid
+import os
 
 from game import GameEngine, Status
 import puzzles
 
 app = FastAPI(
     title="Griductive Solver API",
-    description="Backend API for the Griductive Deduction Game",
-    version="1.1.0"
+    description="Backend API for the Griductive Deduction Game with Multi-session support",
+    version="1.2.0"
 )
 
-# Configure CORS to allow any origin (localhost, Vercel, etc.)
+# Configure CORS to allow any origin (localhost, Vercel, etc.) and expose X-Session-ID
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Session-ID"],
 )
 
-# Global in-memory game engine instance and active level
-current_level_id = "level_1_3x3"
-current_puzzle_data = puzzles.get_level_by_id(current_level_id)
-engine = GameEngine(current_puzzle_data)
+
+class GameSession:
+    """Encapsulates a private game instance for an individual player."""
+    def __init__(self, session_id: str, level_id: str = "level_1_3x3"):
+        self.session_id = session_id
+        self.level_id = level_id
+        self.puzzle_data = puzzles.get_level_by_id(level_id)
+        self.engine = GameEngine(self.puzzle_data)
+        self.last_active = time.time()
+
+    def switch_level(self, level_id: str):
+        self.puzzle_data = puzzles.get_level_by_id(level_id)
+        self.level_id = self.puzzle_data["id"]
+        self.engine = GameEngine(self.puzzle_data)
+        self.last_active = time.time()
+
+    def restart(self):
+        self.engine.restart()
+        self.last_active = time.time()
+
+    def touch(self):
+        self.last_active = time.time()
+
+
+# In-memory session store
+sessions: dict[str, GameSession] = {}
+MAX_SESSION_AGE = 3600 * 6  # 6 hours TTL
+
+
+def cleanup_stale_sessions():
+    """Removes sessions inactive for more than MAX_SESSION_AGE to prevent memory leaks."""
+    now = time.time()
+    stale_ids = [sid for sid, s in sessions.items() if now - s.last_active > MAX_SESSION_AGE]
+    for sid in stale_ids:
+        sessions.pop(sid, None)
+
+
+def get_or_create_session(
+    response: Response,
+    x_session_id: Optional[str] = Header(None, alias="X-Session-ID"),
+    session_id: Optional[str] = Query(None),
+) -> GameSession:
+    """Dependency that extracts or provisions a session for each unique player."""
+    cleanup_stale_sessions()
+    sid = x_session_id or session_id
+    if not sid or not sid.strip():
+        sid = f"sess_{uuid.uuid4().hex[:12]}"
+
+    sid = sid.strip()
+    if sid not in sessions:
+        sessions[sid] = GameSession(sid)
+
+    session = sessions[sid]
+    session.touch()
+    response.headers["X-Session-ID"] = sid
+    return session
 
 
 class VerdictRequest(BaseModel):
@@ -43,10 +100,11 @@ class SelectLevelRequest(BaseModel):
     level_id: str
 
 
-def serialize_public_state(engine_instance: GameEngine) -> dict:
-    """Safely extracts public knowledge from GameEngine without leaking hidden info."""
+def serialize_public_state(session: GameSession) -> dict:
+    """Safely extracts public knowledge from session's GameEngine without leaking hidden info."""
     cells = []
     revealed_clues = []
+    engine_instance = session.engine
 
     for coord in engine_instance.board.get_all_coords():
         cell = engine_instance.board.cells[coord]
@@ -78,10 +136,11 @@ def serialize_public_state(engine_instance: GameEngine) -> dict:
         cells.append(cell_dict)
 
     return {
-        "level_id": current_level_id,
-        "level_name": current_puzzle_data.get("name", "Vụ án"),
-        "level_name_en": current_puzzle_data.get("name_en", "Case"),
-        "difficulty": current_puzzle_data.get("difficulty", "Normal"),
+        "session_id": session.session_id,
+        "level_id": session.level_id,
+        "level_name": session.puzzle_data.get("name", "Vụ án"),
+        "level_name_en": session.puzzle_data.get("name_en", "Case"),
+        "difficulty": session.puzzle_data.get("difficulty", "Normal"),
         "size": engine_instance.board.size,
         "is_won": engine_instance.is_game_won(),
         "cells": cells,
@@ -96,45 +155,49 @@ def read_root():
     return {
         "name": "Griductive Solver API",
         "status": "online",
-        "current_level": current_level_id,
+        "active_sessions_count": len(sessions),
         "docs": "/docs",
-        "endpoints": ["/api/levels", "/api/state", "/api/verdict", "/api/hint", "/api/auto-solve", "/api/restart"]
+        "endpoints": ["/api/levels", "/api/state", "/api/verdict", "/api/hint", "/api/auto-solve", "/api/restart", "/api/session/new"]
     }
 
 
 @app.get("/api/levels")
-def get_levels():
-    """Returns metadata for all available levels (3x3, 4x4, 5x5)."""
+def get_levels(session: GameSession = Depends(get_or_create_session)):
+    """Returns metadata for all available levels (3x3, 4x4, 5x5) and current session level."""
     return {
-        "current_level_id": current_level_id,
+        "session_id": session.session_id,
+        "current_level_id": session.level_id,
         "levels": puzzles.get_all_levels()
     }
 
 
 @app.post("/api/levels/select")
-def select_level(req: SelectLevelRequest):
-    """Switches the active level and re-initializes the game engine."""
-    global current_level_id, current_puzzle_data, engine
-    level_id = req.level_id
-    current_puzzle_data = puzzles.get_level_by_id(level_id)
-    current_level_id = current_puzzle_data["id"]
-    engine = GameEngine(current_puzzle_data)
+def select_level(
+    req: SelectLevelRequest,
+    session: GameSession = Depends(get_or_create_session)
+):
+    """Switches the active level for the player's private session."""
+    session.switch_level(req.level_id)
     return {
-        "message": f"Switched to level: {current_puzzle_data['name']}",
-        "state": serialize_public_state(engine)
+        "session_id": session.session_id,
+        "message": f"Switched to level: {session.puzzle_data['name']}",
+        "state": serialize_public_state(session)
     }
 
 
 @app.get("/api/state")
-def get_state():
-    """Returns the current public state of the board."""
-    return serialize_public_state(engine)
+def get_state(session: GameSession = Depends(get_or_create_session)):
+    """Returns the current public state of the player's private board."""
+    return serialize_public_state(session)
 
 
 @app.post("/api/verdict")
-def submit_verdict(req: VerdictRequest):
+def submit_verdict(
+    req: VerdictRequest,
+    session: GameSession = Depends(get_or_create_session)
+):
     """
-    Submits a verdict (CRIMINAL or INNOCENT) for a character.
+    Submits a verdict (CRIMINAL or INNOCENT) for a character in the player's private session.
     Returns whether it was ACCEPTED, NOT_PROVABLE, or CONTRADICTED.
     """
     status_str = req.status.strip().upper()
@@ -142,24 +205,33 @@ def submit_verdict(req: VerdictRequest):
         raise HTTPException(status_code=400, detail="Status must be 'CRIMINAL' or 'INNOCENT'.")
 
     guessed_status = Status(status_str)
-    res, msg = engine.submit_verdict(req.target, guessed_status)
+    res, msg = session.engine.submit_verdict(req.target, guessed_status)
+    session.touch()
 
     return {
+        "session_id": session.session_id,
         "result": res.value,
         "message": msg,
         "is_accepted": res.value == "ACCEPTED",
-        "state": serialize_public_state(engine)
+        "state": serialize_public_state(session)
     }
 
 
 @app.get("/api/hint")
-def get_hint():
-    """Provides a hint for the next provable cell without guessing."""
-    hint = engine.get_hint()
+def get_hint(session: GameSession = Depends(get_or_create_session)):
+    """Provides a hint for the player's private session without guessing."""
+    session.touch()
+    hint = session.engine.get_hint()
+
     if not hint:
-        return {"has_hint": False, "message": "No further verdicts can be proved with current clues."}
+        return {
+            "session_id": session.session_id,
+            "has_hint": False,
+            "message": "No further verdicts can be proved with current clues."
+        }
     
     return {
+        "session_id": session.session_id,
         "has_hint": True,
         "coord": hint["coord"],
         "name": hint["name"],
@@ -169,40 +241,68 @@ def get_hint():
 
 
 @app.post("/api/auto-solve")
-def auto_solve():
-    """Runs the deduction loop until all provable moves are executed."""
-    steps = engine.auto_solve()
+def auto_solve(session: GameSession = Depends(get_or_create_session)):
+    """Runs the deduction loop on the player's private session until all provable moves are executed."""
+    steps = session.engine.auto_solve()
+    session.touch()
+
     return {
+        "session_id": session.session_id,
         "steps_count": len(steps),
         "steps": steps,
-        "is_won": engine.is_game_won(),
-        "state": serialize_public_state(engine)
+        "is_won": session.engine.is_game_won(),
+        "state": serialize_public_state(session)
     }
 
 
 @app.post("/api/restart")
-def restart():
-    """Restarts the puzzle to its initial state."""
-    engine.restart()
+def restart(session: GameSession = Depends(get_or_create_session)):
+    """Restarts the puzzle in the player's private session to initial state."""
+    session.restart()
+
     return {
+        "session_id": session.session_id,
         "message": "Puzzle restarted successfully.",
-        "state": serialize_public_state(engine)
+        "state": serialize_public_state(session)
     }
 
 
 @app.get("/api/highlight/{coord}")
-def get_highlight(coord: str):
-    """Returns cells referenced by the clue attached to the specified coordinate."""
+def get_highlight(
+    coord: str,
+    session: GameSession = Depends(get_or_create_session)
+):
+    """Returns cells referenced by the clue attached to the specified coordinate in caller's session."""
     target_coord = coord.upper()
-    cells = engine.get_highlight_cells(target_coord)
+    cells = session.engine.get_highlight_cells(target_coord)
+    session.touch()
+
     return {
+        "session_id": session.session_id,
         "coord": target_coord,
         "highlight_cells": cells
     }
 
 
+@app.post("/api/session/new")
+def new_session(
+    response: Response,
+    level_id: Optional[str] = "level_1_3x3"
+):
+    """Explicitly provisions a brand new session with default or selected level."""
+    sid = f"sess_{uuid.uuid4().hex[:12]}"
+    new_sess = GameSession(sid, level_id or "level_1_3x3")
+    sessions[sid] = new_sess
+    response.headers["X-Session-ID"] = sid
+
+    return {
+        "session_id": sid,
+        "message": "New independent game session created.",
+        "state": serialize_public_state(new_sess)
+    }
+
+
 if __name__ == "__main__":
     import uvicorn
-    import os
     port = int(os.environ.get("PORT", 8000))
     uvicorn.run("server:app", host="0.0.0.0", port=port, reload=True)

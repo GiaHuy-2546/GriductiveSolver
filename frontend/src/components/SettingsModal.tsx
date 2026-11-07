@@ -1,6 +1,7 @@
 import React from "react";
 import { SettingsConfig } from "../types";
-import { X, Sun, Moon, Volume2, VolumeX, Eye, Globe, Server } from "lucide-react";
+import { X, Sun, Moon, Volume2, VolumeX, Eye, Globe, Server, UserCheck } from "lucide-react";
+import { getSessionId } from "../api";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -8,6 +9,8 @@ interface SettingsModalProps {
   settings: SettingsConfig;
   onUpdateSettings: (newSettings: Partial<SettingsConfig>) => void;
   apiUrl: string;
+  sessionId?: string;
+  onResetSession?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -16,6 +19,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onUpdateSettings,
   apiUrl,
+  sessionId,
+  onResetSession,
 }) => {
   if (!isOpen) return null;
 
@@ -218,6 +223,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           >
             {settings.reducedMotion ? (settings.language === "vi" ? "BẬT" : "ON") : (settings.language === "vi" ? "TẮT" : "OFF")}
           </button>
+        </div>
+
+        {/* Private Session Info */}
+        <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--color-line)", fontSize: "0.75rem", color: "var(--color-ink-muted)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <UserCheck size={14} color="var(--color-positive)" />
+              <span style={{ fontWeight: 700 }}>
+                {settings.language === "vi" ? "Không gian chơi riêng (Session ID):" : "Private Session ID:"}
+              </span>
+            </div>
+            {onResetSession && (
+              <button
+                type="button"
+                onClick={onResetSession}
+                style={{
+                  padding: "2px 8px",
+                  borderRadius: "var(--radius-chip)",
+                  fontSize: "0.7rem",
+                  fontWeight: 700,
+                  background: "var(--color-surface-raised)",
+                  color: "var(--color-ink)",
+                  border: "1px solid var(--color-line)",
+                }}
+              >
+                {settings.language === "vi" ? "Tạo phòng mới" : "New Room"}
+              </button>
+            )}
+          </div>
+          <code style={{ background: "var(--color-surface-raised)", padding: "4px 8px", borderRadius: "4px", display: "block", overflowX: "auto", fontFamily: "var(--font-mono)" }}>
+            {sessionId || getSessionId()}
+          </code>
+          <div style={{ fontSize: "0.7rem", color: "var(--color-ink-muted)", marginTop: "4px" }}>
+            {settings.language === "vi"
+              ? "Mỗi người có một không gian độc lập, không bị xung đột tiến trình khi chơi cùng lúc."
+              : "Each player plays in an isolated session without interference."}
+          </div>
         </div>
 
         {/* Backend API Info */}
