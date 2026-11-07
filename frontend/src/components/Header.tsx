@@ -9,6 +9,7 @@ import {
   Sun,
   Moon,
   Search,
+  Highlighter,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -22,6 +23,8 @@ interface HeaderProps {
   onHint: () => void;
   onAutoSolve: () => void;
   onRestart: () => void;
+  isMarkMode?: boolean;
+  onToggleMarkMode?: () => void;
   onOpenSettings: () => void;
   onOpenMenu: () => void;
   onBackToMenu: () => void;
@@ -40,6 +43,8 @@ export const Header: React.FC<HeaderProps> = ({
   onHint,
   onAutoSolve,
   onRestart,
+  isMarkMode = false,
+  onToggleMarkMode,
   onOpenSettings,
   onOpenMenu,
   onBackToMenu,
@@ -131,6 +136,41 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Quick actions & Menu */}
       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+        {/* Mark mode toggle button */}
+        {onToggleMarkMode && (
+          <button
+            type="button"
+            onClick={onToggleMarkMode}
+            disabled={isBusy}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "5px",
+              background: isMarkMode ? "var(--color-accent)" : "var(--color-surface-raised)",
+              border: `1.5px solid ${isMarkMode ? "var(--color-accent)" : "var(--color-line)"}`,
+              padding: "6px 11px",
+              borderRadius: "var(--radius-control)",
+              fontSize: "0.8rem",
+              fontWeight: 800,
+              color: isMarkMode ? "#ffffff" : "var(--color-ink)",
+              boxShadow: isMarkMode ? "0 0 10px rgba(59, 130, 246, 0.45)" : "none",
+              transition: "all var(--dur-state) ease",
+            }}
+            title={
+              lang === "vi"
+                ? "Bật/Tắt chế độ đánh dấu màu (hoặc giữ Shift + Click vào thẻ nhân vật)"
+                : "Toggle mark mode (or Shift + Click character card)"
+            }
+          >
+            <Highlighter size={16} color={isMarkMode ? "#ffffff" : "var(--color-accent)"} />
+            <span style={{ fontSize: "0.78rem" }}>
+              {isMarkMode
+                ? lang === "vi" ? "Đánh dấu: BẬT" : "Mark: ON"
+                : lang === "vi" ? "Đánh dấu" : "Mark"}
+            </span>
+          </button>
+        )}
+
         {/* Hint button */}
         <button
           type="button"

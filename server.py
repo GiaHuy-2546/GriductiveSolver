@@ -106,9 +106,24 @@ def serialize_public_state(session: GameSession) -> dict:
     revealed_clues = []
     engine_instance = session.engine
 
+    VIETNAMESE_ASCII_MAP = {
+        "an": "an", "bình": "binh", "chi": "chi", "dũng": "dung", "én": "en",
+        "phi": "phi", "phong": "phong", "giang": "giang", "huy": "huy", "im": "im",
+        "jin": "jin", "khoa": "khoa", "linh": "linh", "mai": "mai", "nam": "nam",
+        "oanh": "oanh", "phương": "phuong", "quân": "quan", "rạng": "rang",
+        "sơn": "son", "tuấn": "tuan", "uyên": "uyen", "việt": "viet", "win": "win",
+        "xuân": "xuan", "yến": "yen",
+        "alice": "an", "bob": "binh", "clara": "chi", "david": "dung", "emma": "en",
+        "frank": "phi", "grace": "giang", "henry": "huy", "iris": "im", "jonas": "jin",
+        "karl": "khoa", "leo": "linh", "mara": "mai", "noah": "nam", "owen": "oanh",
+        "priya": "phuong", "quinn": "quan", "roy": "rang", "sophia": "son", "tom": "tuan",
+        "uma": "uyen", "victor": "viet", "wendy": "win", "xander": "xuan", "yara": "yen"
+    }
+
     for coord in engine_instance.board.get_all_coords():
         cell = engine_instance.board.cells[coord]
-        avatar_name = cell.get_name().lower()
+        clean_name = cell.get_name().lower().strip()
+        avatar_name = VIETNAMESE_ASCII_MAP.get(clean_name, clean_name)
         cell_dict = {
             "coord": cell.coord,
             "name": cell.get_name(),

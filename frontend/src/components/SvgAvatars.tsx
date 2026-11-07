@@ -13,30 +13,68 @@ export const SvgAvatar: React.FC<SvgAvatarProps> = ({ name, profession, size = 6
   // Distinct color themes per character
   const getTheme = (n: string) => {
     switch (n) {
+      case "an":
       case "alice": return { bg: "#3b82f6", skin: "#fed7aa", hair: "#92400e", primary: "#1d4ed8" };
+      case "binh":
+      case "bình":
       case "bob": return { bg: "#f97316", skin: "#fcd34d", hair: "#78350f", primary: "#ea580c" };
+      case "chi":
       case "clara": return { bg: "#a855f7", skin: "#fed7aa", hair: "#b45309", primary: "#854d0e" };
+      case "dung":
+      case "dũng":
       case "david": return { bg: "#06b6d4", skin: "#fed7aa", hair: "#1f2937", primary: "#0284c7" };
+      case "en":
+      case "én":
       case "emma": return { bg: "#10b981", skin: "#fed7aa", hair: "#7c2d12", primary: "#059669" };
+      case "phi":
+      case "phong":
       case "frank": return { bg: "#eab308", skin: "#fed7aa", hair: "#b45309", primary: "#ca8a04" };
+      case "giang":
       case "grace": return { bg: "#ec4899", skin: "#fcd34d", hair: "#312e81", primary: "#be185d" };
+      case "huy":
       case "henry": return { bg: "#6366f1", skin: "#fed7aa", hair: "#4338ca", primary: "#4f46e5" };
+      case "im":
       case "iris": return { bg: "#14b8a6", skin: "#fcd34d", hair: "#111827", primary: "#0f766e" };
+      case "jin":
       case "jonas": return { bg: "#84cc16", skin: "#fed7aa", hair: "#713f12", primary: "#4d7c0f" };
+      case "khoa":
       case "karl": return { bg: "#d97706", skin: "#fcd34d", hair: "#64748b", primary: "#b45309" };
+      case "linh":
       case "leo": return { bg: "#a3e635", skin: "#fed7aa", hair: "#451a03", primary: "#65a30d" };
+      case "mai":
       case "mara": return { bg: "#0d9488", skin: "#fed7aa", hair: "#0f172a", primary: "#115e59" };
+      case "nam":
       case "noah": return { bg: "#38bdf8", skin: "#fed7aa", hair: "#451a03", primary: "#0284c7" };
+      case "oanh":
       case "owen": return { bg: "#fb923c", skin: "#fed7aa", hair: "#1c1917", primary: "#c2410c" };
+      case "phuong":
+      case "phương":
       case "priya": return { bg: "#22c55e", skin: "#f59e0b", hair: "#18181b", primary: "#15803d" };
+      case "quan":
+      case "quân":
       case "quinn": return { bg: "#2dd4bf", skin: "#fed7aa", hair: "#7c2d12", primary: "#0f766e" };
+      case "rang":
+      case "rạng":
       case "roy": return { bg: "#475569", skin: "#fed7aa", hair: "#334155", primary: "#1e293b" };
+      case "son":
+      case "sơn":
       case "sophia": return { bg: "#34d399", skin: "#fed7aa", hair: "#94a3b8", primary: "#047857" };
+      case "tuan":
+      case "tuấn":
       case "tom": return { bg: "#f59e0b", skin: "#fed7aa", hair: "#292524", primary: "#b45309" };
+      case "uyen":
+      case "uyên":
       case "uma": return { bg: "#818cf8", skin: "#fed7aa", hair: "#0f172a", primary: "#4338ca" };
+      case "viet":
+      case "việt":
       case "victor": return { bg: "#64748b", skin: "#fed7aa", hair: "#cbd5e1", primary: "#334155" };
+      case "win":
       case "wendy": return { bg: "#c084fc", skin: "#fed7aa", hair: "#581c87", primary: "#7e22ce" };
+      case "xuan":
+      case "xuân":
       case "xander": return { bg: "#64748b", skin: "#fed7aa", hair: "#0f172a", primary: "#0f172a" };
+      case "yen":
+      case "yến":
       case "yara": return { bg: "#fb7185", skin: "#fed7aa", hair: "#881337", primary: "#e11d48" };
       default: return { bg: "#94a3b8", skin: "#fed7aa", hair: "#334155", primary: "#475569" };
     }

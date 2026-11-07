@@ -4,7 +4,7 @@ import { CellData, GameState, SettingsConfig, HintResponse } from "./types";
 import { sound } from "./sound";
 import { useTimer } from "./hooks/useTimer";
 import { Header } from "./components/Header";
-import { CharacterCard } from "./components/CharacterCard";
+import { CharacterCard, MarkColor } from "./components/CharacterCard";
 import { ClueList } from "./components/ClueList";
 import { SettingsModal } from "./components/SettingsModal";
 import { MenuModal } from "./components/MenuModal";
@@ -64,19 +64,19 @@ export const DEFAULT_GAME_STATE: GameState = {
       description: "Hàng 1 có đúng 1 Criminal.",
       referenced_cells: ["A1", "B1", "C1"],
       source_coord: "A1",
-      source_name: "Alice",
+      source_name: "An",
     },
   ],
   cells: [
-    { coord: "A1", name: "Alice", profession: "Guard", is_revealed: true, proved_status: "CRIMINAL", avatar: "/avatars/alice.png", clue: { id: "C_A1", type: "EXACTLY", description: "Hàng 1 có đúng 1 Criminal.", referenced_cells: ["A1", "B1", "C1"] } },
-    { coord: "B1", name: "Bob", profession: "Cook", is_revealed: false, proved_status: null, avatar: "/avatars/bob.png", clue: null },
-    { coord: "C1", name: "Clara", profession: "Detective", is_revealed: false, proved_status: null, avatar: "/avatars/clara.png", clue: null },
-    { coord: "A2", name: "David", profession: "Clerk", is_revealed: false, proved_status: null, avatar: "/avatars/david.png", clue: null },
-    { coord: "B2", name: "Emma", profession: "Doctor", is_revealed: false, proved_status: null, avatar: "/avatars/emma.png", clue: null },
-    { coord: "C2", name: "Frank", profession: "Farmer", is_revealed: false, proved_status: null, avatar: "/avatars/frank.png", clue: null },
-    { coord: "A3", name: "Grace", profession: "Lawyer", is_revealed: false, proved_status: null, avatar: "/avatars/grace.png", clue: null },
-    { coord: "B3", name: "Henry", profession: "Astronaut", is_revealed: false, proved_status: null, avatar: "/avatars/henry.png", clue: null },
-    { coord: "C3", name: "Iris", profession: "Guard", is_revealed: false, proved_status: null, avatar: "/avatars/iris.png", clue: null },
+    { coord: "A1", name: "An", profession: "Guard", is_revealed: true, proved_status: "CRIMINAL", avatar: "/avatars/an.png", clue: { id: "C_A1", type: "EXACTLY", description: "Hàng 1 có đúng 1 Criminal.", referenced_cells: ["A1", "B1", "C1"] } },
+    { coord: "B1", name: "Bình", profession: "Cook", is_revealed: false, proved_status: null, avatar: "/avatars/binh.png", clue: null },
+    { coord: "C1", name: "Chi", profession: "Detective", is_revealed: false, proved_status: null, avatar: "/avatars/chi.png", clue: null },
+    { coord: "A2", name: "Dũng", profession: "Clerk", is_revealed: false, proved_status: null, avatar: "/avatars/dung.png", clue: null },
+    { coord: "B2", name: "Én", profession: "Doctor", is_revealed: false, proved_status: null, avatar: "/avatars/en.png", clue: null },
+    { coord: "C2", name: "Phi", profession: "Farmer", is_revealed: false, proved_status: null, avatar: "/avatars/phi.png", clue: null },
+    { coord: "A3", name: "Giang", profession: "Lawyer", is_revealed: false, proved_status: null, avatar: "/avatars/giang.png", clue: null },
+    { coord: "B3", name: "Huy", profession: "Astronaut", is_revealed: false, proved_status: null, avatar: "/avatars/huy.png", clue: null },
+    { coord: "C3", name: "Im", profession: "Guard", is_revealed: false, proved_status: null, avatar: "/avatars/im.png", clue: null },
   ],
 };
 
@@ -99,6 +99,11 @@ export function App() {
   const [rejectedCoord, setRejectedCoord] = useState<string | null>(null);
   const [pulsingCoord, setPulsingCoord] = useState<string | null>(null);
   const [flippingCoords, setFlippingCoords] = useState<string[]>([]);
+
+  // User Mark & Clue Strikethrough states
+  const [isMarkMode, setIsMarkMode] = useState<boolean>(false);
+  const [cellMarks, setCellMarks] = useState<Record<string, MarkColor | undefined>>({});
+  const [dimmedClueCoords, setDimmedClueCoords] = useState<Set<string>>(new Set());
 
   // Hint & Review states
   const [hintData, setHintData] = useState<HintResponse | null>(null);
@@ -212,9 +217,10 @@ export function App() {
       setIsReviewingBoard(false);
       setIsHintModalOpen(false);
       setHintData(null);
-      setIsReviewingBoard(false);
-      setIsHintModalOpen(false);
-      setHintData(null);
+      setCellMarks({});
+      setDimmedClueCoords(new Set());
+      setCellMarks({});
+      setDimmedClueCoords(new Set());
     } catch (err: unknown) {
       showToast({ type: "error", title: "Lỗi", message: "Không thể đổi màn chơi." });
     } finally {
@@ -222,12 +228,61 @@ export function App() {
     }
   };
 
+  const COLOR_ORDER: (MarkColor | undefined)[] = [undefined, "red", "green", "yellow", "blue", "purple"];
+
+  // Cycle mark color on character card (Requirement: Đỏ -> Xanh lá -> Vàng -> Xanh dương -> Tím -> Unmark)
+  const handleCycleMark = (coord: string) => {
+    sound.playClick();
+    setCellMarks((prev) => {
+      const current = prev[coord];
+      const currentIndex = COLOR_ORDER.indexOf(current);
+      const nextColor = COLOR_ORDER[(currentIndex + 1) % COLOR_ORDER.length];
+      const next = { ...prev };
+      if (!nextColor) {
+        delete next[coord];
+      } else {
+        next[coord] = nextColor;
+      }
+      return next;
+    });
+  };
+
+  // Toggle hiding / strikethrough clue on character & right clue list (Requirement: nhấn giữ ô nhân vật)
+  const handleToggleDimClue = (coord: string) => {
+    sound.playClick();
+    setDimmedClueCoords((prev) => {
+      const next = new Set(prev);
+      if (next.has(coord)) {
+        next.delete(coord);
+        showToast({
+          type: "info",
+          title: settings.language === "vi" ? "Đã hiện lại manh mối" : "Clue Restored",
+          message: settings.language === "vi" ? `Đã bỏ gạch manh mối của ${coord}` : `Restored clue of ${coord}`,
+        });
+      } else {
+        next.add(coord);
+        showToast({
+          type: "info",
+          title: settings.language === "vi" ? "Đã gạch manh mối" : "Clue Crossed Out",
+          message: settings.language === "vi" ? `Đã làm mờ manh mối của ${coord}` : `Dimmed and crossed out clue of ${coord}`,
+        });
+      }
+      return next;
+    });
+  };
+
   // Cell click handler
-  const handleCellClick = (cell: CellData) => {
+  const handleCellClick = (cell: CellData, e?: React.MouseEvent) => {
+    // If Mark mode is active OR user holds Shift key -> cycle mark color
+    if (isMarkMode || e?.shiftKey) {
+      handleCycleMark(cell.coord);
+      return;
+    }
+
     sound.playClick();
 
     if (cell.is_revealed) {
-      // Requirement 5: Already revealed card - DO NOT rotate/flip!
+      // Already revealed card - gentle pulse & toggle region highlight
       setPulsingCoord(cell.coord);
       setTimeout(() => setPulsingCoord(null), 300);
 
@@ -237,7 +292,7 @@ export function App() {
       return;
     }
 
-    // Requirement 4: Unrevealed card - open sleek verdict popup overlay!
+    // Unrevealed card - open sleek verdict popup overlay!
     setVerdictModalCell(cell);
   };
 
@@ -368,6 +423,8 @@ export function App() {
       setIsReviewingBoard(false);
       setIsHintModalOpen(false);
       setHintData(null);
+      setCellMarks({});
+      setDimmedClueCoords(new Set());
       showToast({
         type: "info",
         title: settings.language === "vi" ? "Khởi động lại" : "Restarted",
@@ -417,9 +474,9 @@ export function App() {
       if (isSettingsOpen || isMenuOpen) return;
 
       if (verdictModalCell) {
-        if (e.key === "c" || e.key === "C") {
+        if (e.key === "e" || e.key === "E" || e.key === "c" || e.key === "C") {
           handleCallVerdict("CRIMINAL");
-        } else if (e.key === "i" || e.key === "I") {
+        } else if (e.key === "q" || e.key === "Q" || e.key === "i" || e.key === "I") {
           handleCallVerdict("INNOCENT");
         } else if (e.key === "Escape") {
           setVerdictModalCell(null);
@@ -473,7 +530,17 @@ export function App() {
         />
       ) : (
         /* View 2: Active Gameplay Screen */
-        <>
+        <div
+          className="play-view-wrapper"
+          style={{
+            height: "100dvh",
+            maxHeight: "100dvh",
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+            backgroundColor: "var(--color-bg)",
+          }}
+        >
           <Header
             levelName={settings.language === "vi" ? gameState.level_name : gameState.level_name_en}
             gridSize={gridSize}
@@ -487,6 +554,8 @@ export function App() {
             onHint={handleHint}
             onAutoSolve={handleAutoSolve}
             onRestart={handleRestart}
+            isMarkMode={isMarkMode}
+            onToggleMarkMode={() => setIsMarkMode(!isMarkMode)}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onOpenMenu={() => setIsMenuOpen(true)}
             onBackToMenu={() => setCurrentView("menu")}
@@ -495,197 +564,242 @@ export function App() {
           />
 
           <main
+            className="play-main-container"
             style={{
               flex: 1,
+              minHeight: 0,
               width: "100%",
-              maxWidth: gridSize >= 5 ? "1240px" : "1080px",
+              maxWidth: "1400px",
               margin: "0 auto",
-              padding: "16px",
+              padding: "8px 16px 12px",
+              boxSizing: "border-box",
               display: "flex",
-              flexDirection: "column",
-              gap: "16px",
+              gap: "14px",
+              overflow: "hidden",
             }}
           >
-            {/* Backend connection banner if server is unreachable */}
-            {apiError && (
-              <div
-                style={{
-                  padding: "14px 18px",
-                  borderRadius: "var(--radius-control)",
-                  backgroundColor: "var(--color-negative-bg)",
-                  border: "2px solid var(--color-negative)",
-                  color: "var(--color-ink)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "12px",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <AlertCircle size={22} color="var(--color-negative)" />
-                  <div>
-                    <strong style={{ display: "block" }}>
-                      {settings.language === "vi" ? "Không thể kết nối Backend Server" : "Backend Connection Error"}
-                    </strong>
-                    <span style={{ fontSize: "0.85rem", color: "var(--color-ink-muted)" }}>
-                      {settings.language === "vi"
-                        ? "Vui lòng mở terminal và chạy: `python server.py` (cổng 8000)"
-                        : "Please start the Python backend: `python server.py` (port 8000)"}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={loadInitialData}
+            {/* Column 1: Grid Area */}
+            <section
+              className="grid-column"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                minHeight: 0,
+                height: "100%",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+              }}
+            >
+              {/* Backend connection banner if server is unreachable */}
+              {apiError && (
+                <div
                   style={{
+                    width: "100%",
+                    padding: "10px 14px",
+                    borderRadius: "var(--radius-control)",
+                    backgroundColor: "var(--color-negative-bg)",
+                    border: "2px solid var(--color-negative)",
+                    color: "var(--color-ink)",
                     display: "flex",
                     alignItems: "center",
-                    gap: "6px",
-                    padding: "8px 14px",
-                    background: "var(--color-negative)",
-                    color: "#ffffff",
-                    borderRadius: "var(--radius-control)",
-                    fontWeight: 700,
-                    fontSize: "0.85rem",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    flexShrink: 0,
                   }}
                 >
-                  <RefreshCw size={16} />
-                  {settings.language === "vi" ? "Thử lại" : "Retry"}
-                </button>
-              </div>
-            )}
-
-            {/* Board Review Banner when puzzle is won and reviewing */}
-            {gameState.is_won && isReviewingBoard && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: "12px",
-                  padding: "12px 18px",
-                  borderRadius: "var(--radius-control)",
-                  backgroundColor: "var(--color-positive-bg)",
-                  border: "2px solid var(--color-positive)",
-                  boxShadow: "var(--shadow-card)",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <Trophy size={22} color="var(--color-positive)" />
-                  <div>
-                    <strong style={{ display: "block", color: "var(--color-ink)", fontSize: "0.95rem" }}>
-                      {settings.language === "vi" ? "Chế độ xem lại đáp án" : "Reviewing Solved Board"}
-                    </strong>
-                    <span style={{ fontSize: "0.82rem", color: "var(--color-ink-muted)" }}>
-                      {settings.language === "vi"
-                        ? "Bấm vào bất kỳ thẻ nào để soi vùng tác động của manh mối."
-                        : "Tap any character card to inspect referenced regions."}
-                    </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <AlertCircle size={20} color="var(--color-negative)" />
+                    <div>
+                      <strong style={{ display: "block", fontSize: "0.88rem" }}>
+                        {settings.language === "vi" ? "Không thể kết nối Backend Server" : "Backend Connection Error"}
+                      </strong>
+                      <span style={{ fontSize: "0.78rem", color: "var(--color-ink-muted)" }}>
+                        {settings.language === "vi"
+                          ? "Vui lòng mở terminal và chạy: `python server.py` (cổng 8000)"
+                          : "Please start the Python backend: `python server.py` (port 8000)"}
+                      </span>
+                    </div>
                   </div>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  {hasNextLevel && (
-                    <button
-                      type="button"
-                      onClick={handleNextLevel}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "6px",
-                        padding: "8px 14px",
-                        background: "var(--color-positive)",
-                        color: "#ffffff",
-                        borderRadius: "var(--radius-control)",
-                        fontWeight: 800,
-                        fontSize: "0.88rem",
-                        boxShadow: "0 2px 0 #15803d",
-                      }}
-                    >
-                      <span>{settings.language === "vi" ? "Qua màn tiếp theo" : "Next Level"}</span>
-                      <ArrowRight size={16} />
-                    </button>
-                  )}
                   <button
                     type="button"
-                    onClick={() => setIsReviewingBoard(false)}
+                    onClick={loadInitialData}
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: "6px",
-                      padding: "8px 14px",
-                      background: "var(--color-surface)",
-                      color: "var(--color-ink)",
-                      border: "1.5px solid var(--color-line)",
+                      gap: "4px",
+                      padding: "6px 10px",
+                      background: "var(--color-negative)",
+                      color: "#ffffff",
                       borderRadius: "var(--radius-control)",
                       fontWeight: 700,
-                      fontSize: "0.85rem",
+                      fontSize: "0.8rem",
                     }}
                   >
-                    <Trophy size={15} color="var(--color-positive)" />
-                    <span>{settings.language === "vi" ? "Xem thành tích" : "Victory Stats"}</span>
+                    <RefreshCw size={14} />
+                    {settings.language === "vi" ? "Thử lại" : "Retry"}
                   </button>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Responsive Board Layout */}
-            <div className={`game-layout ${gridSize >= 5 ? "layout-5x5" : ""}`}>
-              {/* Column 1: Grid */}
-              <section className="grid-column">
-                <div className="board-container">
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
-                      gap: gridSize >= 5 ? "8px" : "12px",
-                      width: "100%",
-                      maxWidth: gridSize >= 5 ? "640px" : gridSize === 4 ? "560px" : "480px",
-                      margin: "0 auto",
-                    }}
-                  >
-                    {gameState.cells.map((cell) => (
-                      <CharacterCard
-                        key={cell.coord}
-                        cell={cell}
-                        isSelected={verdictModalCell?.coord === cell.coord}
-                        isHighlighted={highlightedCoords.includes(cell.coord)}
-                        isRejected={rejectedCoord === cell.coord}
-                        isPulsing={pulsingCoord === cell.coord}
-                        isFlipping={flippingCoords.includes(cell.coord)}
-                        onClick={() => handleCellClick(cell)}
-                        lang={settings.language}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </section>
-
-              {/* Column 2: Clues Dossier */}
-              <aside className="dossier-column">
+              {/* Board Review Banner when puzzle is won and reviewing */}
+              {gameState.is_won && isReviewingBoard && (
                 <div
                   style={{
-                    backgroundColor: "var(--color-surface)",
-                    border: "2px solid var(--color-line)",
-                    borderRadius: "var(--radius-panel)",
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: "8px",
+                    padding: "8px 14px",
+                    borderRadius: "var(--radius-control)",
+                    backgroundColor: "var(--color-positive-bg)",
+                    border: "2px solid var(--color-positive)",
                     boxShadow: "var(--shadow-card)",
-                    height: "100%",
-                    maxHeight: gridSize >= 5 ? "660px" : "560px",
-                    overflowY: "auto",
+                    flexShrink: 0,
                   }}
                 >
-                  <ClueList
-                    clues={gameState.revealed_clues || []}
-                    activeHighlightId={activeClueId}
-                    onToggleHighlight={handleToggleHighlight}
-                    lang={settings.language}
-                  />
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <Trophy size={18} color="var(--color-positive)" />
+                    <div>
+                      <strong style={{ display: "block", color: "var(--color-ink)", fontSize: "0.88rem" }}>
+                        {settings.language === "vi" ? "Chế độ xem lại đáp án" : "Reviewing Solved Board"}
+                      </strong>
+                      <span style={{ fontSize: "0.78rem", color: "var(--color-ink-muted)" }}>
+                        {settings.language === "vi"
+                          ? "Bấm vào bất kỳ thẻ nào để soi vùng tác động của manh mối."
+                          : "Tap any character card to inspect referenced regions."}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                    {hasNextLevel && (
+                      <button
+                        type="button"
+                        onClick={handleNextLevel}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          padding: "6px 10px",
+                          background: "var(--color-positive)",
+                          color: "#ffffff",
+                          borderRadius: "var(--radius-control)",
+                          fontWeight: 800,
+                          fontSize: "0.82rem",
+                          boxShadow: "0 2px 0 #15803d",
+                        }}
+                      >
+                        <span>{settings.language === "vi" ? "Qua màn tiếp" : "Next Level"}</span>
+                        <ArrowRight size={14} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsReviewingBoard(false)}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "4px",
+                        padding: "6px 10px",
+                        background: "var(--color-surface)",
+                        color: "var(--color-ink)",
+                        border: "1.5px solid var(--color-line)",
+                        borderRadius: "var(--radius-control)",
+                        fontWeight: 700,
+                        fontSize: "0.8rem",
+                      }}
+                    >
+                      <Trophy size={14} color="var(--color-positive)" />
+                      <span>{settings.language === "vi" ? "Xem thành tích" : "Victory Stats"}</span>
+                    </button>
+                  </div>
                 </div>
-              </aside>
-            </div>
+              )}
+
+              {/* Perfectly Sized Responsive Board Grid */}
+              <div
+                className="board-container"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  minHeight: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <div
+                  className="board-grid"
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
+                    gridTemplateRows: `repeat(${gridSize}, 1fr)`,
+                    gap: gridSize >= 5 ? "6px" : gridSize === 4 ? "8px" : "12px",
+                    width: "100%",
+                    height: "100%",
+                    maxHeight: "calc(100dvh - 120px)",
+                    maxWidth: gridSize >= 5 ? "calc((100dvh - 120px) * 1.15)" : gridSize === 4 ? "calc((100dvh - 120px) * 1.08)" : "calc(100dvh - 120px)",
+                    aspectRatio: gridSize >= 5 ? "1.15 / 1" : gridSize === 4 ? "1.08 / 1" : "1 / 1",
+                    margin: "auto",
+                  }}
+                >
+                  {gameState.cells.map((cell) => (
+                    <CharacterCard
+                      key={cell.coord}
+                      cell={cell}
+                      isSelected={verdictModalCell?.coord === cell.coord}
+                      isHighlighted={highlightedCoords.includes(cell.coord)}
+                      isRejected={rejectedCoord === cell.coord}
+                      isPulsing={pulsingCoord === cell.coord}
+                      isFlipping={flippingCoords.includes(cell.coord)}
+                      markColor={cellMarks[cell.coord]}
+                      isDimmedClue={dimmedClueCoords.has(cell.coord)}
+                      gridSize={gridSize}
+                      onClick={(e) => handleCellClick(cell, e)}
+                      onLongPress={() => handleToggleDimClue(cell.coord)}
+                      lang={settings.language}
+                    />
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Column 2: Clues Dossier */}
+            <aside
+              className="dossier-column"
+              style={{
+                width: "320px",
+                maxWidth: "340px",
+                flexShrink: 0,
+                height: "100%",
+                minHeight: 0,
+                display: "flex",
+                flexDirection: "column",
+                backgroundColor: "var(--color-surface)",
+                border: "2px solid var(--color-line)",
+                borderRadius: "var(--radius-panel)",
+                boxShadow: "var(--shadow-card)",
+                overflow: "hidden",
+              }}
+            >
+              <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+                <ClueList
+                  clues={gameState.revealed_clues || []}
+                  activeHighlightId={activeClueId}
+                  onToggleHighlight={handleToggleHighlight}
+                  dimmedCoords={dimmedClueCoords}
+                  onToggleDimCoord={handleToggleDimClue}
+                  lang={settings.language}
+                />
+              </div>
+            </aside>
           </main>
-        </>
+        </div>
       )}
 
       {/* Sleek Verdict Popup Modal */}
@@ -742,19 +856,27 @@ export function App() {
 
       {/* Layout styles */}
       <style>{`
-        .game-layout {
-          display: grid;
-          grid-template-columns: 1fr;
-          gap: 16px;
-        }
-
-        @media (min-width: 860px) {
-          .game-layout {
-            grid-template-columns: 1.2fr 1fr;
-            align-items: start;
+        @media (max-width: 860px) {
+          .play-view-wrapper {
+            height: auto !important;
+            max-height: none !important;
+            min-height: 100dvh !important;
+            overflow-y: auto !important;
           }
-          .game-layout.layout-5x5 {
-            grid-template-columns: 1.4fr 1fr;
+          .play-main-container {
+            flex-direction: column !important;
+            overflow: visible !important;
+            height: auto !important;
+          }
+          .board-grid {
+            aspect-ratio: 1 / 1.15 !important; /* Thẻ dạng chữ nhật đứng trên điện thoại */
+            max-height: none !important;
+            max-width: 100% !important;
+          }
+          .dossier-column {
+            width: 100% !important;
+            max-width: 100% !important;
+            height: 380px !important;
           }
         }
 

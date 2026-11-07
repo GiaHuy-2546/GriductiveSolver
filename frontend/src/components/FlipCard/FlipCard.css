@@ -4,7 +4,8 @@
   display: block;
   position: relative;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  height: 100%;
+  min-height: 0;
   perspective: 1000px;
   cursor: pointer;
   border-radius: var(--radius-card) !important;
@@ -107,6 +108,23 @@
 .flip-card[data-highlighted="true"] .flip-card__face {
   border-color: var(--color-highlight-border) !important;
   box-shadow: 0 0 0 3px var(--color-highlight-border), var(--shadow-card) !important;
+}
+
+/* User Mark States: Colorful Glow Ring */
+.flip-card[data-mark="red"] .flip-card__face {
+  box-shadow: 0 0 0 3.5px #ef4444, var(--shadow-card) !important;
+}
+.flip-card[data-mark="green"] .flip-card__face {
+  box-shadow: 0 0 0 3.5px #22c55e, var(--shadow-card) !important;
+}
+.flip-card[data-mark="yellow"] .flip-card__face {
+  box-shadow: 0 0 0 3.5px #eab308, var(--shadow-card) !important;
+}
+.flip-card[data-mark="blue"] .flip-card__face {
+  box-shadow: 0 0 0 3.5px #3b82f6, var(--shadow-card) !important;
+}
+.flip-card[data-mark="purple"] .flip-card__face {
+  box-shadow: 0 0 0 3.5px #a855f7, var(--shadow-card) !important;
 }
 
 /* Pressed tactile response (on outer button) */
