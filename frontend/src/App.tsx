@@ -644,6 +644,7 @@ export function App() {
                 alignItems: "center",
                 justifyContent: "center",
                 gap: "8px",
+                position: "relative",
               }}
             >
               {/* Backend connection banner if server is unreachable */}
@@ -827,19 +828,24 @@ export function App() {
               {highlightedCoords.length > 0 && (
                 <div
                   style={{
+                    position: "absolute",
+                    bottom: "10px",
+                    left: "50%",
+                    transform: "translateX(-50%)",
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "6px",
-                    padding: "5px 12px",
+                    padding: "6px 14px",
                     borderRadius: "var(--radius-chip)",
                     backgroundColor: "var(--color-highlight)",
                     border: "1.5px solid var(--color-highlight-border)",
                     fontSize: "0.78rem",
                     fontWeight: 800,
                     color: "var(--color-ink)",
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
+                    boxShadow: "0 4px 14px rgba(0,0,0,0.22)",
                     cursor: "pointer",
-                    flexShrink: 0,
+                    zIndex: 20,
+                    whiteSpace: "nowrap",
                     animation: "fade-in 180ms ease-out",
                   }}
                   onClick={() => {
@@ -850,7 +856,7 @@ export function App() {
                   }}
                   title={settings.language === "vi" ? "Chạm để tắt soi ô" : "Tap to clear inspect"}
                 >
-                  <Eye size={13} color="var(--color-highlight-border)" />
+                  <Eye size={14} color="var(--color-highlight-border)" />
                   <span>{settings.language === "vi" ? "Đang soi manh mối (Chạm để tắt)" : "Inspecting Clue (Tap to clear)"}</span>
                 </div>
               )}
