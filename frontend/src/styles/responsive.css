@@ -189,37 +189,55 @@
     border-color: var(--color-accent);
   }
 
-  /* Responsive Board Sizing on Phone */
+  /* Responsive Board Sizing on Phone - Height & Width optimized to eliminate cutoffs */
   .board-container {
     width: 100% !important;
     height: 100% !important;
-    padding: 2px !important;
+    max-height: 100% !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 
   .board-grid {
-    max-height: calc(100dvh - var(--header-height) - var(--mobile-tab-height) - 36px) !important;
-    max-width: min(calc(100vw - 12px), 500px) !important;
+    width: 100% !important;
+    max-width: min(calc(100vw - 12px), 520px) !important;
+    max-height: calc(100dvh - var(--header-height) - var(--mobile-tab-height) - 18px) !important;
+    margin: auto !important;
   }
 
+  /* Make character cards significantly taller on phone so all text is visible without cutoffs */
   .board-grid[data-size="3"] {
-    aspect-ratio: 1 / 1 !important;
+    aspect-ratio: 1 / 1.24 !important;
     gap: 7px !important;
   }
 
   .board-grid[data-size="4"] {
-    aspect-ratio: 1 / 1.06 !important;
+    aspect-ratio: 1 / 1.35 !important;
     gap: 5px !important;
   }
 
   .board-grid[data-size="5"] {
-    aspect-ratio: 1 / 1.18 !important;
+    aspect-ratio: 1 / 1.48 !important;
     gap: 4px !important;
+  }
+
+  /* Fine-tune card face borders and smooth touch scrolling on mobile */
+  .flip-card__face {
+    border-width: 1.5px !important;
+  }
+
+  .flip-card__back div[style*="overflow"] {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
   }
 }
 
 /* Extra small devices (<= 380px) */
 @media screen and (max-width: 380px) {
   .board-grid[data-size="5"] {
+    aspect-ratio: 1 / 1.44 !important;
     gap: 3px !important;
   }
 }
