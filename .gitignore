@@ -13,6 +13,7 @@ node_modules/
 frontend/node_modules/
 dist/
 frontend/dist/
+scratch/
 
 # Environment & OS files
 .env

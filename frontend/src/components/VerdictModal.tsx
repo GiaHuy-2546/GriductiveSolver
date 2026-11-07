@@ -175,7 +175,9 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
           >
             <Shield size={24} />
             <span>{lang === "vi" ? "VÔ TỘI" : "INNOCENT"}</span>
-            <span style={{ fontSize: "0.7rem", opacity: 0.8, fontWeight: 700 }}>[ Phím I ]</span>
+            <span style={{ fontSize: "0.75rem", opacity: 0.9, fontWeight: 800, background: "rgba(0,0,0,0.18)", padding: "1px 6px", borderRadius: "4px" }}>
+              [ {lang === "vi" ? "Phím Q" : "Key Q"} ]
+            </span>
           </button>
 
           {/* CRIMINAL Button (Red) */}
@@ -209,7 +211,9 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
           >
             <Skull size={24} />
             <span>{lang === "vi" ? "TỘI PHẠM" : "CRIMINAL"}</span>
-            <span style={{ fontSize: "0.7rem", opacity: 0.8, fontWeight: 700 }}>[ Phím C ]</span>
+            <span style={{ fontSize: "0.75rem", opacity: 0.9, fontWeight: 800, background: "rgba(0,0,0,0.18)", padding: "1px 6px", borderRadius: "4px" }}>
+              [ {lang === "vi" ? "Phím E" : "Key E"} ]
+            </span>
           </button>
         </div>
       </div>

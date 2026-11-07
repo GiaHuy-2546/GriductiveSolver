@@ -8,8 +8,13 @@ interface FlipCardProps {
   isHighlighted?: boolean;
   isRejected?: boolean;
   isPulsing?: boolean;
+  markColor?: "red" | "green" | "yellow" | "blue" | "purple";
   status?: "CRIMINAL" | "INNOCENT" | null;
-  onClick?: () => void;
+  onClick?: (e: React.MouseEvent) => void;
+  onPointerDown?: (e: React.PointerEvent) => void;
+  onPointerUp?: (e: React.PointerEvent) => void;
+  onPointerCancel?: (e: React.PointerEvent) => void;
+  onContextMenu?: (e: React.MouseEvent) => void;
   frontContent: React.ReactNode;
   backContent: React.ReactNode;
   ariaLabel?: string;
@@ -22,8 +27,13 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   isHighlighted = false,
   isRejected = false,
   isPulsing = false,
+  markColor,
   status,
   onClick,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onContextMenu,
   frontContent,
   backContent,
   ariaLabel,
@@ -38,8 +48,13 @@ export const FlipCard: React.FC<FlipCardProps> = ({
       data-highlighted={isHighlighted}
       data-rejected={isRejected}
       data-pulsing={isPulsing}
+      data-mark={markColor || undefined}
       data-status={status || undefined}
       onClick={onClick}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onContextMenu={onContextMenu}
       aria-label={ariaLabel}
     >
       <div className="flip-card__inner">
