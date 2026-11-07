@@ -1,0 +1,123 @@
+# Griductive Solver — Phá Án Lưới Logic 🔍🕵️‍♂️
+
+**Griductive Solver** là một trò chơi giải đố suy diễn logic trên lưới tọa độ ($N \times N$), trong đó người chơi đóng vai thám tử để xác định danh tính bí mật của từng nhân vật — **Tội phạm (Criminal)** hay **Vô tội (Innocent)** — hoàn toàn dựa trên **suy luận logic mệnh đề (Propositional Logic)**, **mã hóa CNF** và thuật toán giải SAT **DPLL**, tuyệt đối không đoán mò (*No-guess deduction*).
+
+Dự án được xây dựng theo yêu cầu Đồ án 2 môn **Cơ sở Trí tuệ Nhân tạo (CSC14003)** — Khoa Công nghệ Thông tin, Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM.
+
+---
+
+## 🎯 Gameplay & Luật chơi
+
+1. **Bàn cờ $N \times N$:** Trò chơi hỗ trợ các kích thước:
+   - **Màn 1: Tân binh (3x3 - 9 cư dân):** Làm quen với mạng lưới manh mối cơ bản.
+   - **Màn 2: Thám tử tập sự (4x4 - 16 nghi phạm):** Mạng lưới ràng buộc phức tạp hơn.
+   - **Màn 3: Bậc thầy phá án (5x5 - 25 nghi phạm):** Thách thức năng lực suy luận đỉnh cao bao trùm cả thành phố.
+2. **Quy tắc lật bài:**
+   - Ban đầu chỉ có 1 vài thẻ bài được lật ngửa công khai (`Public Knowledge Base`). Các thẻ còn lại đều úp mặt.
+   - Người chơi chọn một thẻ chưa mở và đưa ra phán đoán: **TỘI PHẠM** hoặc **VÔ TỘI**.
+   - **Chấp nhận (`ACCEPTED`):** Nếu phán đoán được chứng minh là hệ quả logic tất yếu ($KB \models C_i$ hoặc $KB \models \neg C_i$), thẻ bài sẽ lật mở sang mặt sau, công bố hồ sơ và mở khóa manh mối mới của nhân vật đó.
+   - **Từ chối:** Nếu phán đoán chưa đủ căn cứ chứng minh (`NOT_PROVABLE`) hoặc bị mâu thuẫn (`CONTRADICTED`), hệ thống sẽ rung thẻ cảnh báo và giữ nguyên trạng thái bàn cờ (tuyệt đối không cho phép đoán mò).
+3. **Mọi manh mối đã mở đều là sự thật** bất kể trạng thái của người sở hữu manh mối (đây không phải câu đố hiệp sĩ/kẻ nói dối).
+
+---
+
+## 🏛️ Kiến trúc hệ thống (Phần 4.1)
+
+Kiến trúc phân tách rành mạch hai vai trò độc lập theo đúng đặc tả:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        GAME ENGINE                          │
+│  - Lưu giữ toàn bộ câu đố, đáp án ẩn và các thẻ chưa lật    │
+│  - Tiếp nhận phán đoán từ người chơi                        │
+│  - Xác thực kết quả thông qua Logic Agent                   │
+│  - Điều khiển trò chơi: Load, Restart, Lật bài              │
+└──────────────────────────────┬──────────────────────────────┘
+                               │ Yêu cầu truy vấn
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                        LOGIC AGENT                          │
+│  - CHỈ NHẬN TRI THỨC CÔNG KHAI (Revealed clues & statuses)  │
+│  - KHÔNG BAO GIỜ nhìn trộm đáp án ẩn hay manh mối chưa lật  │
+│  - Mã hóa các Clue sang dạng chuẩn hội CNF (CNFEncoder)     │
+│  - Sử dụng thuật toán giải SAT DPLL để suy diễn:             │
+│      + KB ∧ ¬C_i is UNSAT  ==>  Bắt buộc CRIMINAL           │
+│      + KB ∧ C_i is UNSAT   ==>  Bắt buộc INNOCENT           │
+│      + Cả 2 đều SAT        ==>  Chưa thể suy diễn (UNKNOWN) │
+│  - Cung cấp tính năng Gợi ý (Hint) và Tự động giải          │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## ✨ Điểm nổi bật của Giao diện (React + Vite)
+
+- 🎴 **Thẻ bài xúc giác bo góc sang trọng:** Bo góc mượt mà (`22px`), mặt trước là giấy trắng kem vintage (`Warm Parchment`), mặt sau đổi màu sống động theo hồ sơ — **Xanh ngọc** cho Vô tội và **Đỏ thắm** cho Tội phạm.
+- 🔄 **Hiệu ứng lật bài 3D chuẩn xác:** Thẻ chỉ lật mở 3D khi người chơi đưa ra phán đoán đúng; khi bấm vào thẻ đã mở để soi manh mối, thẻ chỉ dãn nở nhẹ nhàng (`gentle pulse`) kèm highlight vùng tác động mà không lật lại.
+- 💡 **Popup Manh Mối Thông Minh:** Nút **Gợi ý** mở popup giải thích rõ ràng căn cứ suy luận logic mà không ép người chơi phải mở sẵn bảng chọn phán đoán.
+- 🏆 **Chế độ xem lại bàn cờ sau chiến thắng:** Khi phá án thành công, người chơi có thể bấm *"Xem lại đáp án"* để thoải mái khám phá bàn cờ, sau đó bấm *"Qua màn tiếp theo"* bất cứ lúc nào.
+- 🎨 **Bộ 25 Avatar độc bản từ A đến Y:** Chuẩn hóa 25 nhân vật cố định theo bảng chữ cái (Alice, Bob, Clara, David, ..., Xander, Yara) kèm vector fallback sắc nét.
+- 🌓 **Đầy đủ Light/Dark Theme & Âm thanh Web Audio API:** Chuyển đổi giao diện Sáng / Tối và song ngữ Việt / Anh tức thì.
+
+---
+
+## 📁 Cấu trúc thư mục
+
+```
+GriductiveSolver/
+├── backend/                  # Cốt lõi logic AI & Mã hóa CNF
+│   ├── Components/           # Board, Cell, Character, Clue, Status
+│   └── cnf_encoder.py        # Chuyển đổi các dạng Clue sang CNF clauses
+├── frontend/                 # Giao diện người dùng Web (React + Vite + TS)
+│   ├── public/avatars/       # 25 ảnh đại diện nhân vật chất lượng cao
+│   ├── src/
+│   │   ├── components/       # FlipCard, CharacterCard, HintModal, WinModal, MainMenu...
+│   │   ├── hooks/            # useTimer, âm thanh Web Audio API
+│   │   ├── styles/           # Design tokens, màu sắc light/dark
+│   │   └── App.tsx           # Luồng ứng dụng chính
+│   └── vercel.json           # Cấu hình rewrite cho Vercel SPA
+├── game.py                   # Định nghĩa GameEngine & LogicAgent (Phần 4.1)
+├── solver.py                 # Thuật toán giải SAT DPLL & heuristic chọn biến
+├── puzzles.py                # Thư viện câu đố đa cấp độ (3x3, 4x4, 5x5) đã kiểm chứng
+├── server.py                 # FastAPI Web Server REST API
+├── main.py                   # Script chạy thử nghiệm console
+├── requirements.txt          # Thư viện Python phụ thuộc
+├── DEPLOYMENT.md             # Hướng dẫn chi tiết triển khai Render & Vercel
+└── README.md                 # Tài liệu giới thiệu dự án
+```
+
+---
+
+## 🚀 Hướng dẫn Cài đặt & Chạy cục bộ (Local)
+
+### 1. Khởi động Backend Python (Cổng 8000)
+Mở một Terminal tại thư mục gốc:
+```bash
+# Cài đặt thư viện phụ thuộc
+pip install -r requirements.txt
+
+# Khởi động server API
+python server.py
+```
+> Server API sẵn sàng tại: `http://localhost:8000`  
+> Tài liệu Swagger UI: `http://localhost:8000/docs`
+
+### 2. Khởi động Frontend React (Cổng 5173)
+Mở một Terminal thứ hai:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+> Mở trình duyệt tại: `http://localhost:5173` để trải nghiệm trò chơi!
+
+---
+
+## 🌐 Hướng dẫn Triển khai (Deploy)
+
+Dự án đã được cấu hình tối ưu để triển khai trực tuyến hoàn toàn miễn phí:
+- **Backend:** Triển khai lên **Render** (Python Web Service) với lệnh chạy:
+  `uvicorn server:app --host 0.0.0.0 --port $PORT`
+- **Frontend:** Triển khai lên **Vercel** (Vite Preset, Root Directory: `frontend`) kết nối với Backend thông qua biến môi trường `VITE_API_URL`.
+
+👉 *Xem hướng dẫn từng bước chi tiết tại file [DEPLOYMENT.md](DEPLOYMENT.md).*
