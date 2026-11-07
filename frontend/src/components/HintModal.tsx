@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { HintResponse, CellData } from "../types";
 import { SvgAvatar } from "./SvgAvatars";
-import { Lightbulb, Shield, Skull, X, Check, Eye, EyeOff } from "lucide-react";
+import { Lightbulb, Shield, Skull, X, Check } from "lucide-react";
 
 interface HintModalProps {
   hint: HintResponse | null;
@@ -18,15 +18,6 @@ export const HintModal: React.FC<HintModalProps> = ({
   onClose,
   lang,
 }) => {
-  const [isAnswerRevealed, setIsAnswerRevealed] = useState(false);
-
-  // Reset revealed state whenever a new hint modal opens
-  useEffect(() => {
-    if (isOpen) {
-      setIsAnswerRevealed(false);
-    }
-  }, [isOpen, hint?.coord]);
-
   if (!isOpen || !hint) return null;
 
   const isCriminal = hint.status === "CRIMINAL";
@@ -108,14 +99,14 @@ export const HintModal: React.FC<HintModalProps> = ({
             : "Next suspect strictly forced by revealed evidence:"}
         </p>
 
-        {/* Character Card Box (Always visible) */}
+        {/* Character Card Box */}
         <div
           style={{
             background: "var(--color-surface-raised)",
             borderRadius: "var(--radius-control)",
             border: "1.5px solid var(--color-line)",
             padding: "14px",
-            marginBottom: "16px",
+            marginBottom: "14px",
             display: "flex",
             alignItems: "center",
             gap: "14px",
@@ -162,95 +153,55 @@ export const HintModal: React.FC<HintModalProps> = ({
               </span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--color-ink-muted)", fontWeight: 600 }}>
-              {cell?.profession || "Nghi phạm"}
+              {cell?.profession || (lang === "vi" ? "Nghi phạm" : "Suspect")}
             </div>
           </div>
         </div>
 
-        {/* Concealed vs Revealed Answer & Reasoning Section */}
-        {!isAnswerRevealed ? (
-          <div
+        {/* Forced Role Badge - Always visible immediately */}
+        <div style={{ marginBottom: "12px" }}>
+          <span
             style={{
-              padding: "16px",
-              backgroundColor: "var(--color-surface-raised)",
-              borderRadius: "var(--radius-control)",
-              border: "1.5px dashed var(--color-line)",
-              marginBottom: "18px",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              fontSize: "0.82rem",
+              fontWeight: 800,
+              background: isCriminal ? "var(--color-negative-bg)" : "var(--color-positive-bg)",
+              color: isCriminal ? "var(--color-negative)" : "var(--color-positive)",
+              border: `1.5px solid ${isCriminal ? "var(--color-negative)" : "var(--color-positive)"}`,
+              padding: "4px 12px",
+              borderRadius: "var(--radius-chip)",
+              textTransform: "uppercase",
+              boxShadow: `0 2px 6px ${isCriminal ? "rgba(239,68,68,0.2)" : "rgba(34,197,94,0.2)"}`,
             }}
           >
-            <p style={{ fontSize: "0.82rem", color: "var(--color-ink-muted)", marginBottom: "12px", lineHeight: 1.4 }}>
-              {lang === "vi"
-                ? "Đáp án và giải thích đang được che để bạn thử sức tự suy luận."
-                : "Answer is concealed so you can deduce it yourself first."}
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsAnswerRevealed(true)}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "9px 16px",
-                backgroundColor: "var(--color-accent)",
-                color: "#ffffff",
-                borderRadius: "var(--radius-control)",
-                fontWeight: 800,
-                fontSize: "0.88rem",
-                boxShadow: "0 2px 0 var(--color-accent-hover)",
-              }}
-            >
-              <Eye size={16} />
-              <span>{lang === "vi" ? "Xem đáp án & suy luận" : "Reveal Answer & Reason"}</span>
-            </button>
-          </div>
-        ) : (
-          <div style={{ animation: "fade-in 200ms ease-out" }}>
-            {/* Forced Role Badge */}
-            <div style={{ marginBottom: "12px" }}>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  fontSize: "0.82rem",
-                  fontWeight: 800,
-                  background: isCriminal ? "var(--color-negative-bg)" : "var(--color-positive-bg)",
-                  color: isCriminal ? "var(--color-negative)" : "var(--color-positive)",
-                  border: `1.5px solid ${isCriminal ? "var(--color-negative)" : "var(--color-positive)"}`,
-                  padding: "4px 12px",
-                  borderRadius: "var(--radius-chip)",
-                  textTransform: "uppercase",
-                  boxShadow: `0 2px 6px ${isCriminal ? "rgba(239,68,68,0.2)" : "rgba(34,197,94,0.2)"}`,
-                }}
-              >
-                {isCriminal ? <Skull size={15} /> : <Shield size={15} />}
-                {isCriminal
-                  ? lang === "vi" ? "Bắt buộc phải là: TỘI PHẠM" : "Forced: CRIMINAL"
-                  : lang === "vi" ? "Bắt buộc phải là: VÔ TỘI" : "Forced: INNOCENT"}
-              </span>
-            </div>
+            {isCriminal ? <Skull size={15} /> : <Shield size={15} />}
+            {isCriminal
+              ? lang === "vi" ? "Bắt buộc phải là: TỘI PHẠM" : "Forced: CRIMINAL"
+              : lang === "vi" ? "Bắt buộc phải là: VÔ TỘI" : "Forced: INNOCENT"}
+          </span>
+        </div>
 
-            {/* Reason Explanation */}
-            <div
-              style={{
-                background: "var(--color-surface)",
-                border: "1px solid var(--color-line)",
-                borderRadius: "var(--radius-control)",
-                padding: "12px 14px",
-                fontSize: "0.84rem",
-                lineHeight: 1.45,
-                color: "var(--color-ink)",
-                textAlign: "left",
-                marginBottom: "18px",
-              }}
-            >
-              <strong style={{ display: "block", color: "var(--color-accent)", marginBottom: "4px", fontSize: "0.78rem" }}>
-                {lang === "vi" ? "Căn cứ logic:" : "Deduction Reason:"}
-              </strong>
-              <span>{hint.reason}</span>
-            </div>
-          </div>
-        )}
+        {/* Reason Explanation - Always visible immediately */}
+        <div
+          style={{
+            background: "var(--color-surface)",
+            border: "1px solid var(--color-line)",
+            borderRadius: "var(--radius-control)",
+            padding: "12px 14px",
+            fontSize: "0.84rem",
+            lineHeight: 1.45,
+            color: "var(--color-ink)",
+            textAlign: "left",
+            marginBottom: "18px",
+          }}
+        >
+          <strong style={{ display: "block", color: "var(--color-accent)", marginBottom: "4px", fontSize: "0.78rem" }}>
+            {lang === "vi" ? "Căn cứ logic:" : "Deduction Reason:"}
+          </strong>
+          <span>{hint.reason}</span>
+        </div>
 
         {/* Action Button: Got It */}
         <button
@@ -264,11 +215,11 @@ export const HintModal: React.FC<HintModalProps> = ({
             gap: "8px",
             padding: "12px",
             borderRadius: "var(--radius-control)",
-            background: "var(--color-surface-raised)",
-            color: "var(--color-ink)",
-            border: "1.5px solid var(--color-line)",
+            background: "var(--color-accent)",
+            color: "#ffffff",
             fontWeight: 800,
             fontSize: "0.92rem",
+            boxShadow: "0 2px 0 var(--color-accent-hover)",
           }}
         >
           <Check size={18} />

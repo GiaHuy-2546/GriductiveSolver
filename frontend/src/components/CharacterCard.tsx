@@ -82,9 +82,9 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     return <SvgAvatar name={cell.name} profession={cell.profession} size={size} />;
   };
 
-  // Long press event handlers (450ms)
+  // Long press event handlers (450ms) - only allowed for revealed cards with clues
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !cell.is_revealed) return;
     longPressFired.current = false;
     timerRef.current = window.setTimeout(() => {
       longPressFired.current = true;
@@ -340,7 +340,9 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       onPointerCancel={clearTimer}
       onContextMenu={(e) => {
         e.preventDefault();
-        onLongPress();
+        if (cell.is_revealed) {
+          onLongPress();
+        }
       }}
       ariaLabel={`${cell.name} (${cell.coord}), ${cell.profession}`}
       frontContent={frontContent}

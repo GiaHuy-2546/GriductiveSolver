@@ -200,9 +200,7 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <Lightbulb size={16} color="#eab308" />
           <span style={{ fontSize: "0.78rem" }}>
-            {isHintActive
-              ? lang === "vi" ? "Xem đáp án" : "Reveal"
-              : lang === "vi" ? "Gợi ý" : "Hint"}
+            {lang === "vi" ? "Gợi ý" : "Hint"}
           </span>
         </button>
 
