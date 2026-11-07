@@ -285,6 +285,12 @@ export function App() {
 
   // Cell click handler
   const handleCellClick = (cell: CellData, e?: React.MouseEvent) => {
+    // If a hint frame is active on board, dismiss it on any card click
+    if (activeHintTarget) {
+      setActiveHintTarget(null);
+      setHighlightedCoords([]);
+    }
+
     // If Mark mode is active OR user holds Shift key -> cycle mark color
     if (isMarkMode || e?.shiftKey) {
       handleCycleMark(cell.coord);
@@ -373,6 +379,7 @@ export function App() {
       sound.playClick();
       setIsHintModalOpen(true);
       setActiveHintTarget(null);
+      setHighlightedCoords([]);
       return;
     }
 
@@ -407,8 +414,8 @@ export function App() {
           type: "info",
           title: settings.language === "vi" ? "Gợi ý đã kích hoạt" : "Hint Activated",
           message: settings.language === "vi"
-            ? `Hãy quan sát ô ${hint.coord} (${hint.name}) và các manh mối đang sáng! (Bấm 'Xem đáp án' trên thanh công cụ để mở giải thích)`
-            : `Focus on ${hint.coord} (${hint.name})! Click 'Reveal' on header to see the answer.`,
+            ? `Hãy quan sát ô ${hint.coord} (${hint.name}) và các manh mối đang sáng! (Bấm nút 'Gợi ý' lần nữa để xem chi tiết đáp án)`
+            : `Focus on ${hint.coord} (${hint.name})! Click 'Hint' again to see deduction details.`,
         }, 5000);
       } else {
         showToast({
