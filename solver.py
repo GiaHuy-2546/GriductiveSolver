@@ -12,52 +12,51 @@ from dataclasses import dataclass
 import time
 from typing import Optional
 
+from backend.Components.components import Classification, Clue, ClueType, Status
+from backend.cnf_encoder import CNFEncoder
+
 
 # =============================================================================
-# PHẦN 4.2: TỰ ĐỘNG BIỂU DIỄN LOGIC VÀ MÃ HÓA CNF (10 ĐIỂM)
+# PHẦN 4.2: TỰ ĐỘNG BIỂU DIỄN LOGIC VÀ MÃ HÓA CNF (LIÊN KẾT VỚI CNFEncoder)
 # =============================================================================
 
 def create_variable_map(coords: list[str]) -> tuple[dict[str, int], dict[int, str]]:
     """
-    TODO [4.2]: Tạo ánh xạ tất định giữa nhân vật/tọa độ và biến mệnh đề C_i.
-    Ví dụ: A1 -> 1, B1 -> 2, ..., C3 -> 9.
+    Tạo ánh xạ tất định giữa nhân vật/tọa độ và biến mệnh đề C_i thông qua CNFEncoder.
+    Ví dụ: A1 -> 1, A2 -> 2, ..., C3 -> 9.
     """
-    # TODO: Cài đặt tạo map biến ở đây
-    sorted_coords = sorted(coords)
-    coord_to_var = {c: i + 1 for i, c in enumerate(sorted_coords)}
-    var_to_coord = {i + 1: c for i, c in enumerate(sorted_coords)}
-    return coord_to_var, var_to_coord
+    encoder = CNFEncoder(coords)
+    return encoder.coord_to_var, encoder.var_to_coord
 
 
-def clue_to_cnf(clue_type: str, params: dict, region_vars: list[int]) -> list[list[int]]:
+def clue_to_cnf(clue: Clue, all_coords: list[str]) -> list[list[int]]:
     """
-    TODO [4.2]: Chuyển đổi 6 mẫu clue cốt lõi sang mệnh đề dạng hội CNF:
-    - FACT:      C_i hoặc ~C_i
-    - SAME:      C_i <-> C_j
-    - DIFFERENT: C_i xor C_j
-    - EXACTLY:   sum(C_i) == k
-    - AT_LEAST:  sum(C_i) >= k
-    - AT_MOST:   sum(C_i) <= k
+    Chuyển đổi đối tượng Clue sang mệnh đề dạng hội CNF thông qua CNFEncoder.
     """
-    # TODO: [4.2] Sinh viên tự cài đặt thuật toán mã hóa CNF ở đây
-    pass
+    encoder = CNFEncoder(all_coords)
+    return encoder.encode_clue(clue)
 
 
-def evaluate_clue_semantically(clue_type: str, params: dict, region_coords: list[str], assignment: dict[str, bool]) -> bool:
+def evaluate_clue_semantically(clue: Clue, assignment: dict[str, bool], all_coords: Optional[list[str]] = None) -> bool:
     """
-    TODO [4.2]: Đánh giá ngữ nghĩa trực tiếp (semantic evaluator).
-    Cho một phép gán hoàn chỉnh, trả về True/False mà KHÔNG gọi bộ mã hóa CNF.
+    Đánh giá ngữ nghĩa trực tiếp (semantic evaluator) thông qua CNFEncoder.
+    Cho một phép gán hoàn chỉnh (coord -> bool), trả về True/False mà KHÔNG gọi bộ mã hóa CNF.
     """
-    # TODO: [4.2] Sinh viên tự cài đặt bộ đánh giá ngữ nghĩa trực tiếp ở đây
-    pass
+    coords = all_coords if all_coords is not None else list(assignment.keys())
+    encoder = CNFEncoder(coords)
+    return encoder.evaluate_clue_semantically(clue, assignment)
 
 
-def build_kb(revealed_clues: list, proved_statuses: dict, var_map: dict) -> list[list[int]]:
+def build_kb(
+    revealed_clues: list[Clue],
+    proved_statuses: dict[str, Status],
+    all_coords: list[str]
+) -> tuple[list[list[int]], dict]:
     """
-    TODO [4.2]: Xây dựng KB_t = CNF(revealed clues) & (unit clauses cho proved verdicts).
+    Xây dựng KB_t = CNF(revealed clues) & (unit clauses cho proved verdicts) thông qua CNFEncoder.
     """
-    # TODO: [4.2] Xây dựng tập mệnh đề CNF hoàn chỉnh ở đây
-    pass
+    encoder = CNFEncoder(all_coords)
+    return encoder.build_kb(revealed_clues, proved_statuses)
 
 
 # =============================================================================
@@ -77,6 +76,13 @@ class SolverStats:
     propagations: int = 0
     backtracks: int = 0
     runtime: float = 0.0
+
+    def merge(self, other: "SolverStats") -> None:
+        """Cộng dồn thống kê từ một lần gọi DPLL khác."""
+        self.decisions += other.decisions
+        self.propagations += other.propagations
+        self.backtracks += other.backtracks
+        self.runtime += other.runtime
 
 
 def simplify_clauses(clauses: list[list[int]], literal: int) -> Optional[list[list[int]]]:
@@ -301,18 +307,32 @@ def dpll_solve(
     return is_sat, complete_assignment, stats
 
 
+def var_assignment_to_coord_assignment(
+    var_assignment: dict[int, bool],
+    var_to_coord: dict[int, str]
+) -> dict[str, bool]:
+    """
+    Chuyển đổi phép gán biến số nguyên {var_id: bool} của DPLL sang phép gán tọa độ
+    {coord: bool} để dùng trực tiếp với CNFEncoder.evaluate_clue_semantically().
+    """
+    return {
+        coord: var_assignment.get(var_id, False)
+        for var_id, coord in var_to_coord.items()
+    }
+
+
 def check_entailment(
     kb_clauses: list[list[int]],
     num_vars: int,
     target_var: int,
     heuristic: str = "min_var"
-) -> str:
+) -> Classification:
     """
-    TODO [4.3]: Kiểm tra hệ quả logic (entailment) theo Mục 3.4:
-    - KB |=  C_i <==> KB & ~C_i is UNSAT  --> Trả về 'CRIMINAL'
-    - KB |= ~C_i <==> KB &  C_i is UNSAT  --> Trả về 'INNOCENT'
-    - Cả 2 đều SAT                         --> Trả về 'UNKNOWN'
-    - KB vô nghiệm                         --> Trả về 'INCONSISTENT'
+    Kiểm tra hệ quả logic (entailment) theo Mục 3.4, trả về enum Classification (tương thích str):
+    - KB |=  C_i <==> KB & ~C_i is UNSAT  --> Classification.CRIMINAL
+    - KB |= ~C_i <==> KB &  C_i is UNSAT  --> Classification.INNOCENT
+    - Cả 2 đều SAT                         --> Classification.UNKNOWN
+    - KB vô nghiệm                         --> Classification.INCONSISTENT
     """
     # Kiểm tra KB & ~C_i (giả sử target_var là Innocent / False)
     sat_when_false, _, _ = dpll_solve(kb_clauses + [[-target_var]], num_vars, heuristic=heuristic)
@@ -322,16 +342,123 @@ def check_entailment(
 
     if not sat_when_false and not sat_when_true:
         # Cả 2 nhánh đều UNSAT -> Bản thân KB đã mâu thuẫn (vô nghiệm)
-        return "INCONSISTENT"
+        return Classification.INCONSISTENT
     if not sat_when_false:
         # KB & ~C_i là UNSAT -> KB |= C_i (bắt buộc là CRIMINAL)
-        return "CRIMINAL"
+        return Classification.CRIMINAL
     if not sat_when_true:
         # KB & C_i là UNSAT -> KB |= ~C_i (bắt buộc là INNOCENT)
-        return "INNOCENT"
+        return Classification.INNOCENT
 
     # Cả hai trường hợp đều SAT -> Chưa đủ cơ sở kết luận
-    return "UNKNOWN"
+    return Classification.UNKNOWN
+
+
+def check_coord_entailment(
+    encoder: CNFEncoder,
+    revealed_clues: list[Clue],
+    proved_statuses: dict[str, Status],
+    target_coord: str,
+    heuristic: str = "min_var"
+) -> tuple[Classification, SolverStats]:
+    """
+    Hàm tích hợp trực tiếp Phần 4.2 (CNFEncoder) và Phần 4.3 (DPLL):
+    - Xây dựng KB_t từ revealed_clues và proved_statuses bằng CNFEncoder.build_kb().
+    - Ánh xạ target_coord sang biến mệnh đề C_i qua encoder.coord_to_var.
+    - Kiểm tra entailment bằng 2 truy vấn DPLL và tổng hợp SolverStats.
+    """
+    kb_clauses, kb_info = encoder.build_kb(revealed_clues, proved_statuses)
+    num_vars = kb_info["num_primary_vars"] + kb_info.get("num_aux_vars", 0)
+    target_var = encoder.coord_to_var[target_coord]
+
+    total_stats = SolverStats()
+
+    sat_when_false, _, stats_false = dpll_solve(
+        kb_clauses + [[-target_var]], num_vars, heuristic=heuristic
+    )
+    total_stats.merge(stats_false)
+
+    sat_when_true, _, stats_true = dpll_solve(
+        kb_clauses + [[target_var]], num_vars, heuristic=heuristic
+    )
+    total_stats.merge(stats_true)
+
+    if not sat_when_false and not sat_when_true:
+        return Classification.INCONSISTENT, total_stats
+    if not sat_when_false:
+        return Classification.CRIMINAL, total_stats
+    if not sat_when_true:
+        return Classification.INNOCENT, total_stats
+    return Classification.UNKNOWN, total_stats
+
+
+class DPLLSolver:
+    """
+    Class đóng gói thuật toán DPLL SAT Solver (đồng bộ phong cách OOP với CNFEncoder ở Phần 4.2).
+    """
+
+    def __init__(self, encoder: Optional[CNFEncoder] = None, heuristic: str = "min_var"):
+        self.encoder = encoder
+        self.heuristic = heuristic
+        self.cumulative_stats = SolverStats()
+        self.sat_calls: int = 0
+
+    def reset_stats(self) -> None:
+        """Đặt lại bộ đếm thống kê tích lũy."""
+        self.cumulative_stats = SolverStats()
+        self.sat_calls = 0
+
+    def solve(
+        self,
+        clauses: list[list[int]],
+        num_vars: Optional[int] = None
+    ) -> tuple[bool, Optional[dict[int, bool]], SolverStats]:
+        """Giải bài toán SAT trên tập mệnh đề CNF và cập nhật thống kê tích lũy."""
+        if num_vars is None:
+            num_vars = self.encoder.num_primary_vars if self.encoder else 0
+        is_sat, assignment, stats = dpll_solve(clauses, num_vars, heuristic=self.heuristic)
+        self.sat_calls += 1
+        self.cumulative_stats.merge(stats)
+        return is_sat, assignment, stats
+
+    def solve_to_coord_assignment(
+        self,
+        clauses: list[list[int]]
+    ) -> tuple[bool, Optional[dict[str, bool]], SolverStats]:
+        """
+        Giải CNF và trả về trực tiếp phép gán theo tọa độ {coord: bool}
+        (tương thích trực tiếp với CNFEncoder.evaluate_clue_semantically).
+        """
+        if self.encoder is None:
+            raise ValueError("Cần truyền CNFEncoder vào DPLLSolver để ánh xạ sang tọa độ.")
+        is_sat, var_assign, stats = self.solve(clauses, self.encoder.num_primary_vars)
+        if not is_sat or var_assign is None:
+            return False, None, stats
+        coord_assign = var_assignment_to_coord_assignment(var_assign, self.encoder.var_to_coord)
+        return True, coord_assign, stats
+
+    def classify_coord(
+        self,
+        revealed_clues: list[Clue],
+        proved_statuses: dict[str, Status],
+        target_coord: str
+    ) -> tuple[Classification, SolverStats]:
+        """
+        Phân loại một ô (target_coord) dựa trên KB hiện tại thành:
+        Classification.CRIMINAL, INNOCENT, UNKNOWN, hoặc INCONSISTENT.
+        """
+        if self.encoder is None:
+            raise ValueError("Cần truyền CNFEncoder vào DPLLSolver để phân loại tọa độ.")
+        classification, step_stats = check_coord_entailment(
+            self.encoder,
+            revealed_clues,
+            proved_statuses,
+            target_coord,
+            heuristic=self.heuristic
+        )
+        self.sat_calls += 2
+        self.cumulative_stats.merge(step_stats)
+        return classification, step_stats
 
 
 # =============================================================================

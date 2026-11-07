@@ -24,9 +24,9 @@ def print_board(engine: GameEngine):
             coord = engine.board.to_coord(r, c)
             cell = engine.board.cells[coord]
             if cell.is_revealed:
-                row_str.append(f"[{coord}] {cell.name[:6]:<6} ({cell.proved_status.value[:4]})")
+                row_str.append(f"[{coord}] {cell.get_name()[:6]:<6} ({cell.proved_status.value[:4]})")
             else:
-                row_str.append(f"[{coord}] {cell.name[:6]:<6} (????)")
+                row_str.append(f"[{coord}] {cell.get_name()[:6]:<6} (????)")
         print("  |  ".join(row_str))
     print("Trạng thái:", "ĐÃ HOÀN THÀNH!" if engine.is_game_won() else "Đang chơi")
 

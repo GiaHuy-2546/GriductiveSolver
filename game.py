@@ -8,12 +8,19 @@ Chỉ chứa các định nghĩa cốt lõi của Phần 4.1:
 - Các điều khiển: Load, Restart, Hint, Auto Solve và Highlight clue.
 """
 
-from dataclasses import dataclass
-from enum import Enum
 from typing import Optional
 import solver
-
-
+from backend.Components.board import Board
+from backend.Components.components import (
+    Cell,
+    Character,
+    Classification,
+    Clue,
+    ClueType,
+    Status,
+    VerdictResult,
+)
+from backend.cnf_encoder import CNFEncoder
 
 
 class LogicAgent:
@@ -22,21 +29,27 @@ class LogicAgent:
     Chỉ nhận tri thức công khai (revealed clues và proved statuses).
     KHÔNG ĐƯỢC PHÉP xem trạng thái ẩn (hidden_status) hay clue chưa lật.
     """
-    def __init__(self, all_coords: list[str]):
+    def __init__(self, all_coords: list[str], heuristic: str = "min_var"):
         self.all_coords = all_coords
-        self.proved_statuses: dict[str, str] = {}
+        self.proved_statuses: dict[str, Status] = {}
         self.revealed_clues: list[Clue] = []
+        self.encoder = CNFEncoder(all_coords)
+        self.dpll = solver.DPLLSolver(self.encoder, heuristic=heuristic)
 
     def add_revealed_card(self, coord: str, status: Status, clue: Clue):
-        self.proved_statuses[coord] = status.value
+        self.proved_statuses[coord] = status
         self.revealed_clues.append(clue)
 
-    def query_status(self, coord: str) -> Status:
+    def query_status(self, coord: str) -> Classification:
         """Kiểm tra xem ô coord có bị ép buộc là CRIMINAL hoặc INNOCENT hay không."""
-        # Gọi hàm giả lập của solver để kiểm tra entailment
-        # (Sau khi làm xong 4.2 và 4.3, hàm này sẽ gọi solver.check_entailment)
-        #TODO: [4.3] Sinh viên tự cài đặt kiểm tra entailment bằng solver.check_entailment() ở đây
-        pass
+        if coord in self.proved_statuses:
+            return Classification(self.proved_statuses[coord].value)
+        classification, _ = self.dpll.classify_coord(
+            self.revealed_clues,
+            self.proved_statuses,
+            coord
+        )
+        return classification
 
     def find_forced_verdicts(self) -> list[tuple[str, Status]]:
         """Tìm các ô hiện đang bị ép buộc trạng thái theo thứ tự row-major."""
@@ -44,8 +57,10 @@ class LogicAgent:
         for coord in self.all_coords:
             if coord not in self.proved_statuses:
                 st = self.query_status(coord)
-                if st in (Status.CRIMINAL, Status.INNOCENT):
-                    forced.append((coord, st))
+                if st == Classification.CRIMINAL:
+                    forced.append((coord, Status.CRIMINAL))
+                elif st == Classification.INNOCENT:
+                    forced.append((coord, Status.INNOCENT))
         return forced
 
     def get_hint(self) -> Optional[tuple[str, Status, str]]:
@@ -87,18 +102,20 @@ class GameEngine:
             ref_cells = self.board.resolve_region(c_info.get("region"))
             clue = Clue(
                 id=c_info.get("id", f"C_{coord}"),
-                clue_type=c_info["type"],
+                clue_type=ClueType(c_info["type"]),
+                description=c_info["description"],
                 params=c_info.get("params", {}),
                 region_spec=c_info.get("region"),
-                description=c_info["description"],
                 referenced_cells=ref_cells
             )
             is_rev = item.get("initially_revealed", False)
             h_stat = Status(item["status"])
             self.board.cells[coord] = Cell(
                 coord=coord,
-                name=item["character"]["name"],
-                profession=item["character"]["profession"],
+                character=Character(
+                    name=item["character"]["name"],
+                    profession=item["character"]["profession"]
+                ),
                 hidden_status=h_stat,
                 clue=clue,
                 is_revealed=is_rev,
@@ -129,21 +146,21 @@ class GameEngine:
 
         cell = self.board.cells[coord]
         if cell.is_revealed:
-            return VerdictResult.ALREADY_SOLVED, f"{cell.name} ({coord}) đã được giải trước đó."
+            return VerdictResult.ALREADY_SOLVED, f"{cell.get_name()} ({coord}) đã được giải trước đó."
 
         forced_status = self.logic_agent.query_status(coord)
 
-        if forced_status == Status.UNKNOWN:
-            return VerdictResult.NOT_PROVABLE, f"Từ chối: Chưa đủ chứng cứ cho {cell.name} ({coord}). Tuyệt đối không đoán mò!"
+        if forced_status in (Classification.UNKNOWN, Classification.INCONSISTENT):
+            return VerdictResult.NOT_PROVABLE, f"Từ chối: Chưa đủ chứng cứ cho {cell.get_name()} ({coord}). Tuyệt đối không đoán mò!"
 
-        if forced_status != guessed_status:
-            return VerdictResult.CONTRADICTED, f"Từ chối: Mâu thuẫn logic! {cell.name} ({coord}) bắt buộc phải là {forced_status.value}."
+        if forced_status.value != guessed_status.value:
+            return VerdictResult.CONTRADICTED, f"Từ chối: Mâu thuẫn logic! {cell.get_name()} ({coord}) bắt buộc phải là {forced_status.value}."
 
         # Chấp nhận phán đoán đúng
         cell.is_revealed = True
         cell.proved_status = guessed_status
         self.logic_agent.add_revealed_card(coord, guessed_status, cell.clue)
-        return VerdictResult.ACCEPTED, f"Chính xác! {cell.name} ({coord}) là {guessed_status.value}. Clue mở ra: \"{cell.clue.description}\""
+        return VerdictResult.ACCEPTED, f"Chính xác! {cell.get_name()} ({coord}) là {guessed_status.value}. Clue mở ra: \"{cell.clue.description}\""
 
     def get_hint(self) -> Optional[dict]:
         """Gợi ý nước đi kế tiếp (không nhìn trộm lời giải)."""
@@ -152,7 +169,7 @@ class GameEngine:
             return None
         coord, st, reason = hint
         cell = self.board.cells[coord]
-        return {"coord": coord, "name": cell.name, "status": st, "reason": reason}
+        return {"coord": coord, "name": cell.get_name(), "status": st, "reason": reason}
 
     def auto_solve(self) -> list[str]:
         """Tự động giải toàn bộ bảng theo luồng suy luận logic."""
@@ -192,7 +209,7 @@ def get_sample_3x3_puzzle() -> dict:
             {"coord": "C1", "character": {"name": "Clara", "profession": "Detective"}, "status": "INNOCENT", "initially_revealed": False,
              "clue": {"id": "C_C1", "type": "SAME", "params": {}, "region": ("cells", ["C1", "A2"]), "description": "Clara và David có cùng trạng thái."}},
             {"coord": "A2", "character": {"name": "David", "profession": "Clerk"}, "status": "INNOCENT", "initially_revealed": False,
-             "clue": {"id": "C_A2", "type": "FACT", "params": {}, "region": ("cells", ["A2"]), "description": "David là Innocent."}},
+             "clue": {"id": "C_A2", "type": "FACT", "params": {"status": Status.INNOCENT}, "region": ("cells", ["A2"]), "description": "David là Innocent."}},
             {"coord": "B2", "character": {"name": "Emma", "profession": "Doctor"}, "status": "CRIMINAL", "initially_revealed": False,
              "clue": {"id": "C_B2", "type": "EXACTLY", "params": {"k": 1}, "region": ("col", "A"), "description": "Cột A có đúng 1 Criminal."}},
             {"coord": "C2", "character": {"name": "Frank", "profession": "Farmer"}, "status": "CRIMINAL", "initially_revealed": False,
@@ -202,6 +219,6 @@ def get_sample_3x3_puzzle() -> dict:
             {"coord": "B3", "character": {"name": "Henry", "profession": "Astronaut"}, "status": "INNOCENT", "initially_revealed": False,
              "clue": {"id": "C_B3", "type": "DIFFERENT", "params": {}, "region": ("cells", ["B3", "C3"]), "description": "Henry và Iris khác trạng thái nhau."}},
             {"coord": "C3", "character": {"name": "Iris", "profession": "Guard"}, "status": "CRIMINAL", "initially_revealed": False,
-             "clue": {"id": "C_C3", "type": "FACT", "params": {}, "region": ("cells", ["C3"]), "description": "Iris là Criminal."}}
+             "clue": {"id": "C_C3", "type": "FACT", "params": {"status": Status.CRIMINAL}, "region": ("cells", ["C3"]), "description": "Iris là Criminal."}}
         ]
     }

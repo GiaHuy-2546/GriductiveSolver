@@ -119,7 +119,7 @@ class CNFEncoder:
         cells = clue.referenced_cells
         params = clue.params
 
-        is_crim = params.get("status") == Status.CRIMINAL
+        is_crim = params.get("status", Status.CRIMINAL) == Status.CRIMINAL
 
         if ctype == ClueType.FACT:
             return self.encode_fact(cells[0], is_crim)
@@ -182,7 +182,7 @@ class CNFEncoder:
         ctype = clue.clue_type.upper()
         cells = clue.referenced_cells
         params = clue.params
-        is_crim = params.get("status") == Status.CRIMINAL
+        is_crim = params.get("status", Status.CRIMINAL) == Status.CRIMINAL
 
         if ctype == ClueType.FACT:
             return assignment[cells[0]] == is_crim
