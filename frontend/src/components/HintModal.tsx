@@ -42,6 +42,8 @@ export const HintModal: React.FC<HintModalProps> = ({
         style={{
           width: "100%",
           maxWidth: "420px",
+          maxHeight: "90dvh",
+          overflowY: "auto",
           backgroundColor: "var(--color-surface)",
           border: "2px solid var(--color-line)",
           borderRadius: "var(--radius-panel)",

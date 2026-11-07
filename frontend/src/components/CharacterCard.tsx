@@ -53,8 +53,8 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   const is5x5 = gridSize >= 5;
   const is4x4 = gridSize === 4;
 
-  const frontAvatarSize = is5x5 ? 32 : is4x4 ? 38 : 44;
-  const backAvatarSize = is5x5 ? 22 : is4x4 ? 26 : 32;
+  const frontAvatarSize = is5x5 ? 28 : is4x4 ? 36 : 44;
+  const backAvatarSize = is5x5 ? 20 : is4x4 ? 24 : 30;
 
   // Render character portrait: image with SVG fallback
   const renderAvatar = (size: number, borderColor?: string) => {
@@ -184,11 +184,11 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
         <div style={{ position: "relative" }}>
           {renderAvatar(frontAvatarSize)}
         </div>
-        <div style={{ textAlign: "center", marginTop: "1px" }}>
-          <div style={{ fontWeight: 800, fontSize: is5x5 ? "0.72rem" : is4x4 ? "0.78rem" : "0.84rem", color: "var(--color-ink)", letterSpacing: "-0.01em", lineHeight: 1.15 }}>
+        <div style={{ textAlign: "center", marginTop: "1px", width: "100%", overflow: "hidden" }}>
+          <div style={{ fontWeight: 800, fontSize: is5x5 ? "0.68rem" : is4x4 ? "0.78rem" : "0.84rem", color: "var(--color-ink)", letterSpacing: "-0.01em", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
             {cell.name}
           </div>
-          <div style={{ fontSize: is5x5 ? "0.56rem" : "0.65rem", color: "var(--color-ink-muted)", fontWeight: 600 }}>
+          <div style={{ fontSize: is5x5 ? "0.52rem" : "0.65rem", color: "var(--color-ink-muted)", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
             {cell.profession}
           </div>
         </div>
@@ -347,6 +347,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       ariaLabel={`${cell.name} (${cell.coord}), ${cell.profession}`}
       frontContent={frontContent}
       backContent={backContent}
+      gridSize={gridSize}
     />
   );
 };

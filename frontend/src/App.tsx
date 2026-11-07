@@ -13,7 +13,7 @@ import { VerdictModal } from "./components/VerdictModal";
 import { MainMenu, LevelInfo } from "./components/MainMenu";
 import { FeedbackToast, ToastMessage } from "./components/FeedbackToast";
 import { HintModal } from "./components/HintModal";
-import { AlertCircle, RefreshCw, Trophy, ArrowRight, Eye } from "lucide-react";
+import { AlertCircle, RefreshCw, Trophy, ArrowRight, Eye, Grid, FileText, Check } from "lucide-react";
 
 export const DEFAULT_LEVELS: LevelInfo[] = [
   {
@@ -116,6 +116,7 @@ export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [mobileTab, setMobileTab] = useState<"board" | "clues">("board");
 
   // Settings State
   const [settings, setSettings] = useState<SettingsConfig>(() => {
@@ -632,7 +633,7 @@ export function App() {
           >
             {/* Column 1: Grid Area */}
             <section
-              className="grid-column"
+              className={`grid-column ${mobileTab === "clues" ? "mobile-hidden" : ""}`}
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -787,6 +788,7 @@ export function App() {
               >
                 <div
                   className="board-grid"
+                  data-size={gridSize}
                   style={{
                     display: "grid",
                     gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
@@ -820,11 +822,43 @@ export function App() {
                   ))}
                 </div>
               </div>
+
+              {/* Floating Clue Inspect Pill on Mobile Board */}
+              {highlightedCoords.length > 0 && (
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "5px 12px",
+                    borderRadius: "var(--radius-chip)",
+                    backgroundColor: "var(--color-highlight)",
+                    border: "1.5px solid var(--color-highlight-border)",
+                    fontSize: "0.78rem",
+                    fontWeight: 800,
+                    color: "var(--color-ink)",
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
+                    cursor: "pointer",
+                    flexShrink: 0,
+                    animation: "fade-in 180ms ease-out",
+                  }}
+                  onClick={() => {
+                    sound.playClick();
+                    setActiveClueId(null);
+                    setHighlightedCoords([]);
+                    setActiveHintTarget(null);
+                  }}
+                  title={settings.language === "vi" ? "Chạm để tắt soi ô" : "Tap to clear inspect"}
+                >
+                  <Eye size={13} color="var(--color-highlight-border)" />
+                  <span>{settings.language === "vi" ? "Đang soi manh mối (Chạm để tắt)" : "Inspecting Clue (Tap to clear)"}</span>
+                </div>
+              )}
             </section>
 
             {/* Column 2: Clues Dossier */}
             <aside
-              className="dossier-column"
+              className={`dossier-column ${mobileTab === "board" ? "mobile-hidden" : ""}`}
               style={{
                 width: "320px",
                 maxWidth: "340px",
@@ -845,6 +879,10 @@ export function App() {
                   clues={gameState.revealed_clues || []}
                   activeHighlightId={activeClueId}
                   onToggleHighlight={handleToggleHighlight}
+                  onSelectInspect={(id, cells) => {
+                    handleToggleHighlight(id, cells);
+                    setMobileTab("board");
+                  }}
                   dimmedCoords={dimmedClueCoords}
                   onToggleDimCoord={handleToggleDimClue}
                   lang={settings.language}
@@ -852,6 +890,41 @@ export function App() {
               </div>
             </aside>
           </main>
+
+          {/* Mobile Bottom Navigation Bar */}
+          <nav className="mobile-bottom-tabs" aria-label="Mobile Navigation">
+            <button
+              type="button"
+              className={`mobile-tab-btn ${mobileTab === "board" ? "active" : ""}`}
+              onClick={() => {
+                sound.playClick();
+                setMobileTab("board");
+              }}
+            >
+              <Grid size={18} />
+              <span>{settings.language === "vi" ? "Bàn cờ" : "Board"}</span>
+              <span className="mobile-tab-badge">
+                {gameState.solved_count || 0}/{gameState.total_count || 9}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`mobile-tab-btn ${mobileTab === "clues" ? "active" : ""}`}
+              onClick={() => {
+                sound.playClick();
+                setMobileTab("clues");
+              }}
+            >
+              <FileText size={18} />
+              <span>{settings.language === "vi" ? "Manh mối" : "Clues"}</span>
+              {gameState.revealed_clues && gameState.revealed_clues.length > 0 && (
+                <span className="mobile-tab-badge clue-badge">
+                  {gameState.revealed_clues.length}
+                </span>
+              )}
+            </button>
+          </nav>
         </div>
       )}
 

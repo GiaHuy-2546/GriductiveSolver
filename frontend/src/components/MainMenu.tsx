@@ -177,35 +177,35 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         width: "100%",
         maxWidth: "460px",
         margin: "0 auto",
-        padding: "36px 20px",
+        padding: "clamp(16px, 4vh, 32px) 16px",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         textAlign: "center",
-        gap: "24px",
+        gap: "clamp(12px, 2.5vh, 20px)",
       }}
     >
       {/* Brand Emblem */}
       <div>
         <div
           style={{
-            width: "72px",
-            height: "72px",
-            borderRadius: "22px",
+            width: "clamp(56px, 14vw, 72px)",
+            height: "clamp(56px, 14vw, 72px)",
+            borderRadius: "20px",
             backgroundColor: "var(--color-accent)",
             color: "#ffffff",
             display: "grid",
             placeItems: "center",
-            margin: "0 auto 16px auto",
-            boxShadow: "0 6px 0 var(--color-accent-hover)",
+            margin: "0 auto 12px auto",
+            boxShadow: "0 5px 0 var(--color-accent-hover)",
           }}
         >
-          <Shield size={38} strokeWidth={2.2} />
+          <Shield size={34} strokeWidth={2.2} />
         </div>
-        <h1 style={{ fontSize: "2rem", fontWeight: 800, color: "var(--color-ink)", letterSpacing: "-0.03em" }}>
+        <h1 style={{ fontSize: "clamp(1.65rem, 5vw, 2rem)", fontWeight: 800, color: "var(--color-ink)", letterSpacing: "-0.03em" }}>
           GRIDUCTIVE
         </h1>
-        <p style={{ fontSize: "0.92rem", fontWeight: 600, color: "var(--color-ink-muted)", marginTop: "4px" }}>
+        <p style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--color-ink-muted)", marginTop: "4px" }}>
           {lang === "vi" ? "Phá Án Bằng Suy Luận Lưới Logic • 0% Đoán Mò" : "Pure Logic Grid Deduction • Zero Guesswork"}
         </p>
       </div>

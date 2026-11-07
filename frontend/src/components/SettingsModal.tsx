@@ -42,6 +42,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         style={{
           width: "100%",
           maxWidth: "440px",
+          maxHeight: "90dvh",
+          overflowY: "auto",
           backgroundColor: "var(--color-surface)",
           border: "2px solid var(--color-line)",
           borderRadius: "var(--radius-panel)",

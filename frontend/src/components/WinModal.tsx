@@ -52,6 +52,8 @@ export const WinModal: React.FC<WinModalProps> = ({
         style={{
           width: "100%",
           maxWidth: "440px",
+          maxHeight: "90dvh",
+          overflowY: "auto",
           backgroundColor: "var(--color-surface)",
           border: "3px solid var(--color-positive)",
           borderRadius: "var(--radius-panel)",
