@@ -108,6 +108,7 @@ export function App() {
   // Hint & Review states
   const [hintData, setHintData] = useState<HintResponse | null>(null);
   const [hintCell, setHintCell] = useState<CellData | null>(null);
+  const [activeHintTarget, setActiveHintTarget] = useState<HintResponse | null>(null);
   const [isHintModalOpen, setIsHintModalOpen] = useState(false);
   const [isReviewingBoard, setIsReviewingBoard] = useState(false);
 
@@ -188,6 +189,9 @@ export function App() {
       const state = await api.getGameState();
       if (state && state.cells) {
         setGameState(state);
+        if (state.level_id) {
+          setCurrentLevelId(state.level_id);
+        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Cannot connect to backend server";
@@ -217,8 +221,7 @@ export function App() {
       setIsReviewingBoard(false);
       setIsHintModalOpen(false);
       setHintData(null);
-      setCellMarks({});
-      setDimmedClueCoords(new Set());
+      setActiveHintTarget(null);
       setCellMarks({});
       setDimmedClueCoords(new Set());
     } catch (err: unknown) {
@@ -226,6 +229,15 @@ export function App() {
     } finally {
       setIsBusy(false);
     }
+  };
+
+  // Safe Start Game from Menu (ensures server session level perfectly matches chosen level)
+  const handleStartGame = async () => {
+    sound.playClick();
+    if (gameState.level_id !== currentLevelId) {
+      await handleSelectLevel(currentLevelId);
+    }
+    setCurrentView("playing");
   };
 
   const COLOR_ORDER: (MarkColor | undefined)[] = [undefined, "red", "green", "yellow", "blue", "purple"];
@@ -310,6 +322,7 @@ export function App() {
         sound.playSuccess();
         sound.playCardFlip();
         setVerdictModalCell(null); // Close popup on success
+        setActiveHintTarget(null); // Clear hint target if proved
 
         // Trigger 3D flip animation ONLY for this newly proved card
         setFlippingCoords((prev) => [...prev, targetCoord]);
@@ -327,8 +340,9 @@ export function App() {
           sound.playWin();
         }
       } else {
-        // Rejection: shake card, play reject sound
+        // Rejection: close popup immediately so user sees the board shake & clear error toast
         sound.playReject();
+        setVerdictModalCell(null);
         setRejectedCoord(targetCoord);
         setTimeout(() => setRejectedCoord(null), 400);
 
@@ -338,10 +352,11 @@ export function App() {
             ? (settings.language === "vi" ? "Mâu thuẫn logic! (CONTRADICTED)" : "Contradicted!")
             : (settings.language === "vi" ? "Chưa đủ chứng cứ! (NOT_PROVABLE)" : "Not Provable!"),
           message: resp.message,
-        });
+        }, 4000);
       }
     } catch (err: unknown) {
       sound.playReject();
+      setVerdictModalCell(null);
       const msg = err instanceof Error ? err.message : "Error submitting verdict";
       showToast({ type: "error", title: "Lỗi kết nối", message: msg });
     } finally {
@@ -349,23 +364,52 @@ export function App() {
     }
   };
 
-  // Request a hint
+  // Two-step Hint System (Like original game: Click 1 highlights target & contributing clues, Click 2 reveals answer modal)
   const handleHint = async () => {
     if (isBusy) return;
+
+    // Click 2: If hint is already active on board, clicking again opens the full HintModal!
+    if (activeHintTarget) {
+      sound.playClick();
+      setIsHintModalOpen(true);
+      setActiveHintTarget(null);
+      return;
+    }
+
     setIsBusy(true);
     sound.playClick();
 
     try {
       const hint = await api.getHint();
       if (hint.has_hint && hint.coord && gameState) {
-        const targetCell = gameState.cells.find((c) => c.coord === hint.coord) || null;
+        const hintCoord = hint.coord;
+        const targetCell = gameState.cells.find((c) => c.coord === hintCoord) || null;
         setHintCell(targetCell);
         setHintData(hint);
-        setIsHintModalOpen(true);
+        setActiveHintTarget(hint);
 
-        // Gentle pulse on the hinted card to locate it
-        setPulsingCoord(hint.coord);
-        setTimeout(() => setPulsingCoord(null), 400);
+        // Step 1: Light up the target card and its related evidence clues on board!
+        setPulsingCoord(hintCoord);
+        setTimeout(() => setPulsingCoord(null), 500);
+
+        // Find related clues that reference this target or share info
+        const relatedClueCoords: string[] = [];
+        gameState.revealed_clues?.forEach((clue) => {
+          if (clue.referenced_cells.includes(hintCoord)) {
+            if (clue.source_coord) relatedClueCoords.push(clue.source_coord);
+            relatedClueCoords.push(...clue.referenced_cells);
+          }
+        });
+        const coordsToHighlight = Array.from(new Set([hintCoord, ...relatedClueCoords]));
+        setHighlightedCoords(coordsToHighlight);
+
+        showToast({
+          type: "info",
+          title: settings.language === "vi" ? "Gợi ý đã kích hoạt" : "Hint Activated",
+          message: settings.language === "vi"
+            ? `Hãy quan sát ô ${hint.coord} (${hint.name}) và các manh mối đang sáng! (Bấm 'Xem đáp án' trên thanh công cụ để mở giải thích)`
+            : `Focus on ${hint.coord} (${hint.name})! Click 'Reveal' on header to see the answer.`,
+        }, 5000);
       } else {
         showToast({
           type: "warning",
@@ -523,7 +567,7 @@ export function App() {
           currentLevelId={currentLevelId}
           levels={levels}
           onSelectLevel={handleSelectLevel}
-          onPlay={() => setCurrentView("playing")}
+          onPlay={handleStartGame}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenHelp={() => setIsMenuOpen(true)}
           lang={settings.language}
@@ -552,6 +596,7 @@ export function App() {
               setSettings((s) => ({ ...s, theme: s.theme === "dark" ? "light" : "dark" }))
             }
             onHint={handleHint}
+            isHintActive={Boolean(activeHintTarget)}
             onAutoSolve={handleAutoSolve}
             onRestart={handleRestart}
             isMarkMode={isMarkMode}
@@ -757,6 +802,7 @@ export function App() {
                       isRejected={rejectedCoord === cell.coord}
                       isPulsing={pulsingCoord === cell.coord}
                       isFlipping={flippingCoords.includes(cell.coord)}
+                      isHintTarget={activeHintTarget?.coord === cell.coord}
                       markColor={cellMarks[cell.coord]}
                       isDimmedClue={dimmedClueCoords.has(cell.coord)}
                       gridSize={gridSize}

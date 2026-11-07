@@ -8,6 +8,7 @@ interface FlipCardProps {
   isHighlighted?: boolean;
   isRejected?: boolean;
   isPulsing?: boolean;
+  isHintTarget?: boolean;
   markColor?: "red" | "green" | "yellow" | "blue" | "purple";
   status?: "CRIMINAL" | "INNOCENT" | null;
   onClick?: (e: React.MouseEvent) => void;
@@ -27,6 +28,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   isHighlighted = false,
   isRejected = false,
   isPulsing = false,
+  isHintTarget = false,
   markColor,
   status,
   onClick,
@@ -48,6 +50,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
       data-highlighted={isHighlighted}
       data-rejected={isRejected}
       data-pulsing={isPulsing}
+      data-hint={isHintTarget || undefined}
       data-mark={markColor || undefined}
       data-status={status || undefined}
       onClick={onClick}
