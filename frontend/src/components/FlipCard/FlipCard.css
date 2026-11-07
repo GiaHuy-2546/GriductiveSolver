@@ -110,6 +110,12 @@
   box-shadow: 0 0 0 3px var(--color-highlight-border), var(--shadow-card) !important;
 }
 
+/* Hint Target State: Glowing Golden Ring */
+.flip-card[data-hint="true"] .flip-card__face {
+  border-color: #eab308 !important;
+  box-shadow: 0 0 0 3.5px #eab308, 0 0 16px rgba(234, 179, 8, 0.55), var(--shadow-card) !important;
+}
+
 /* User Mark States: Colorful Glow Ring */
 .flip-card[data-mark="red"] .flip-card__face {
   box-shadow: 0 0 0 3.5px #ef4444, var(--shadow-card) !important;

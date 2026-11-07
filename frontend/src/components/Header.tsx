@@ -21,6 +21,7 @@ interface HeaderProps {
   theme: "light" | "dark";
   onToggleTheme: () => void;
   onHint: () => void;
+  isHintActive?: boolean;
   onAutoSolve: () => void;
   onRestart: () => void;
   isMarkMode?: boolean;
@@ -41,6 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
   theme,
   onToggleTheme,
   onHint,
+  isHintActive = false,
   onAutoSolve,
   onRestart,
   isMarkMode = false,
@@ -179,20 +181,28 @@ export const Header: React.FC<HeaderProps> = ({
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "4px",
-            background: "var(--color-surface-raised)",
-            border: "1px solid var(--color-line)",
-            padding: "6px 10px",
+            gap: "5px",
+            background: isHintActive ? "rgba(234, 179, 8, 0.18)" : "var(--color-surface-raised)",
+            border: `1.5px solid ${isHintActive ? "#eab308" : "var(--color-line)"}`,
+            padding: "6px 11px",
             borderRadius: "var(--radius-control)",
             fontSize: "0.8rem",
-            fontWeight: 700,
-            color: "var(--color-ink)",
+            fontWeight: 800,
+            color: isHintActive ? "#ca8a04" : "var(--color-ink)",
+            boxShadow: isHintActive ? "0 0 10px rgba(234, 179, 8, 0.45)" : "none",
+            transition: "all var(--dur-state) ease",
           }}
-          title={lang === "vi" ? "Gợi ý nước đi tiếp theo" : "Get a hint"}
+          title={
+            isHintActive
+              ? lang === "vi" ? "Click để xem đáp án và giải thích" : "Click to reveal answer"
+              : lang === "vi" ? "Gợi ý nước đi tiếp theo" : "Get a hint"
+          }
         >
           <Lightbulb size={16} color="#eab308" />
-          <span style={{ display: "none" }} className="header-btn-text">
-            {lang === "vi" ? "Gợi ý" : "Hint"}
+          <span style={{ fontSize: "0.78rem" }}>
+            {isHintActive
+              ? lang === "vi" ? "Xem đáp án" : "Reveal"
+              : lang === "vi" ? "Gợi ý" : "Hint"}
           </span>
         </button>
 

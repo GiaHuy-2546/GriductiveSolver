@@ -21,6 +21,7 @@ interface CharacterCardProps {
   isRejected: boolean;
   isPulsing?: boolean;
   isFlipping?: boolean;
+  isHintTarget?: boolean;
   markColor?: MarkColor;
   isDimmedClue?: boolean;
   gridSize?: number;
@@ -36,6 +37,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   isRejected,
   isPulsing = false,
   isFlipping = false,
+  isHintTarget = false,
   markColor,
   isDimmedClue = false,
   gridSize = 3,
@@ -329,6 +331,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       isHighlighted={isHighlighted}
       isRejected={isRejected}
       isPulsing={isPulsing}
+      isHintTarget={isHintTarget}
       markColor={markColor}
       status={cell.proved_status}
       onClick={handleClick}
