@@ -1,1 +1,21 @@
 __pycache__/
+*.py[cod]
+
+# Agents metadata & temporary skills
+.agents/
+
+# PDF files & design documents
+*.pdf
+docs/
+
+# Dependencies & Build artifacts
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+
+# Environment & OS files
+.env
+.env.local
+.DS_Store
+Thumbs.db
