@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 
 interface HeaderProps {
+  levelName?: string;
+  gridSize?: number;
   timerMs: number;
   solvedCount: number;
   totalCount: number;
@@ -22,11 +24,14 @@ interface HeaderProps {
   onRestart: () => void;
   onOpenSettings: () => void;
   onOpenMenu: () => void;
+  onBackToMenu: () => void;
   lang: "vi" | "en";
   isBusy?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  levelName,
+  gridSize = 3,
   timerMs,
   solvedCount,
   totalCount,
@@ -37,6 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
   onRestart,
   onOpenSettings,
   onOpenMenu,
+  onBackToMenu,
   lang,
   isBusy = false,
 }) => {
@@ -54,26 +60,48 @@ export const Header: React.FC<HeaderProps> = ({
         zIndex: 20,
       }}
     >
-      {/* Left: Brand title & solved counter */}
+      {/* Left: Brand title, level badge & Menu button */}
       <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-        <div
+        <button
+          type="button"
+          onClick={onBackToMenu}
           style={{
-            width: "36px",
-            height: "36px",
-            borderRadius: "10px",
-            background: "var(--color-accent)",
-            color: "#ffffff",
-            display: "grid",
-            placeItems: "center",
-            boxShadow: "0 2px 0 var(--color-accent-hover)",
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+            padding: "6px 10px",
+            borderRadius: "var(--radius-control)",
+            background: "var(--color-surface-raised)",
+            border: "1px solid var(--color-line)",
+            fontWeight: 800,
+            fontSize: "0.82rem",
+            color: "var(--color-ink)",
           }}
+          title={lang === "vi" ? "Về màn hình chính" : "Return to Menu"}
         >
-          <Search size={20} strokeWidth={2.5} />
-        </div>
+          <Search size={16} strokeWidth={2.5} color="var(--color-accent)" />
+          <span>Menu</span>
+        </button>
+
         <div>
-          <h1 style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--color-ink)", letterSpacing: "-0.02em" }}>
-            Griductive
-          </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <span style={{ fontSize: "1rem", fontWeight: 800, color: "var(--color-ink)", letterSpacing: "-0.02em" }}>
+              {levelName || "Griductive"}
+            </span>
+            <span
+              style={{
+                fontSize: "0.68rem",
+                fontWeight: 800,
+                background: "var(--color-surface-raised)",
+                color: "var(--color-accent)",
+                padding: "1px 6px",
+                borderRadius: "var(--radius-chip)",
+                border: "1px solid var(--color-line)",
+              }}
+            >
+              {gridSize}x{gridSize}
+            </span>
+          </div>
           <div style={{ fontSize: "0.72rem", color: "var(--color-ink-muted)", fontWeight: 600 }}>
             {lang === "vi" ? `Tiến độ: ${solvedCount}/${totalCount}` : `Progress: ${solvedCount}/${totalCount}`}
           </div>

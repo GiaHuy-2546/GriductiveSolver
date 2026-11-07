@@ -11,6 +11,20 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 export const api = {
+  async getLevels(): Promise<{ current_level_id: string; levels: any[] }> {
+    const res = await fetch(`${BASE_URL}/api/levels`);
+    return handleResponse(res);
+  },
+
+  async selectLevel(level_id: string): Promise<{ message: string; state: GameState }> {
+    const res = await fetch(`${BASE_URL}/api/levels/select`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ level_id }),
+    });
+    return handleResponse(res);
+  },
+
   async getGameState(): Promise<GameState> {
     const res = await fetch(`${BASE_URL}/api/state`);
     return handleResponse<GameState>(res);

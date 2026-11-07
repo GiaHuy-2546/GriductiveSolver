@@ -1,26 +1,26 @@
 /*
-  Griductive Design Tokens (from docs/design-plan.md)
-  Tactile Detective & Deduction Board Theme
+  Griductive Design Tokens
+  Warm Detective Caseboard & Tactile Card Theme
 */
 
 :root {
-  /* Color: Light Theme (Primary) */
-  --color-bg: #f6f8fb;
-  --color-surface: #ffffff;
-  --color-surface-raised: #edf2f7;
-  --color-line: #cbd5e1;
-  --color-ink: #0f172a;
-  --color-ink-muted: #475569;
-  --color-accent: #1d4ed8;
-  --color-accent-hover: #1e40af;
+  /* Color: Warm Parchment Light Theme */
+  --color-bg: #f4efe4;
+  --color-surface: #fffdf9;
+  --color-surface-raised: #ece4d5;
+  --color-line: #d4c7b2;
+  --color-ink: #1c1917;
+  --color-ink-muted: #625c54;
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
   --color-accent-ink: #ffffff;
   --color-positive: #15803d;
-  --color-positive-bg: #f0fdf4;
+  --color-positive-bg: #ecfdf5;
   --color-negative: #b91c1c;
   --color-negative-bg: #fef2f2;
   --color-highlight: #fef08a;
-  --color-highlight-border: #eab308;
-  --color-focus: #1d4ed8;
+  --color-highlight-border: #d97706;
+  --color-focus: #2563eb;
 
   /* Typography */
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -43,16 +43,16 @@
   --space-7: 2rem;
   --space-8: 3rem;
 
-  /* Shape: tactile radii */
-  --radius-card: 16px;
-  --radius-control: 10px;
+  /* Shape: generous rounded cards as requested */
+  --radius-card: 22px;
+  --radius-control: 12px;
   --radius-chip: 999px;
-  --radius-panel: 18px;
+  --radius-panel: 24px;
 
-  /* Shadows & Depth */
-  --shadow-card: 0 4px 0 var(--color-line);
-  --shadow-card-pressed: 0 1px 0 var(--color-line);
-  --shadow-modal: 0 20px 40px -15px rgba(15, 23, 42, 0.2);
+  /* Shadows & Depth: warm tactile board drop */
+  --shadow-card: 0 5px 0 #cfc2ad;
+  --shadow-card-pressed: 0 1px 0 #cfc2ad;
+  --shadow-modal: 0 24px 48px -12px rgba(28, 25, 23, 0.25);
 
   /* Motion */
   --dur-press: 90ms;
@@ -64,12 +64,12 @@
   color-scheme: light;
 }
 
-/* Dark Theme */
+/* Dark Theme: Midnight Investigator Slate */
 :root[data-theme="dark"] {
   --color-bg: #0b1120;
   --color-surface: #151e32;
   --color-surface-raised: #1f2d4a;
-  --color-line: #2e4066;
+  --color-line: #2b3d5b;
   --color-ink: #f8fafc;
   --color-ink-muted: #94a3b8;
   --color-accent: #3b82f6;
@@ -80,12 +80,12 @@
   --color-negative: #ef4444;
   --color-negative-bg: #450a0a;
   --color-highlight: #713f12;
-  --color-highlight-border: #eab308;
+  --color-highlight-border: #f59e0b;
   --color-focus: #3b82f6;
 
-  --shadow-card: 0 4px 0 #1b263b;
-  --shadow-card-pressed: 0 1px 0 #1b263b;
-  --shadow-modal: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 5px 0 #121927;
+  --shadow-card-pressed: 0 1px 0 #121927;
+  --shadow-modal: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
 
   color-scheme: dark;
 }

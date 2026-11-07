@@ -7,83 +7,116 @@
   aspect-ratio: 3 / 4;
   perspective: 1000px;
   cursor: pointer;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-card) !important;
   touch-action: manipulation;
   user-select: none;
+  transition: transform var(--dur-press) ease;
 }
 
 .flip-card:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
+  border-radius: var(--radius-card) !important;
 }
 
+/* 3D container */
 .flip-card__inner {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform var(--dur-result) var(--ease-spring);
+  border-radius: var(--radius-card) !important;
 }
 
+/* Static face-up rotation (NO transition, so re-renders or clicks never flicker or rotate) */
 .flip-card[data-flipped="true"] .flip-card__inner {
   transform: rotateY(180deg);
 }
 
+/* 3D Flip animation ONLY when an unsolved card is successfully proved (ACCEPTED) */
+.flip-card[data-flipping="true"] .flip-card__inner {
+  animation: flip-card-reveal 600ms cubic-bezier(0.34, 1.25, 0.64, 1) forwards;
+}
+
+@keyframes flip-card-reveal {
+  0% {
+    transform: rotateY(0deg) scale(1);
+  }
+  50% {
+    transform: rotateY(90deg) scale(1.08);
+  }
+  100% {
+    transform: rotateY(180deg) scale(1);
+  }
+}
+
+/* Card faces: explicitly rounded corners with overflow hidden */
 .flip-card__face {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  border-radius: inherit;
-  border: 2px solid var(--color-line);
-  background: var(--color-surface);
+  border-radius: var(--radius-card) !important;
+  border: 2.5px solid var(--color-line);
   color: var(--color-ink);
   box-shadow: var(--shadow-card);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  overflow: hidden;
-  transition: border-color var(--dur-state) ease, box-shadow var(--dur-press) ease, transform var(--dur-press) ease;
+  overflow: hidden !important;
+  transition: border-color var(--dur-state) ease, box-shadow var(--dur-press) ease, filter 200ms ease;
+}
+
+/* Front Face: Warm Cream Parchment (Unsolved card) */
+.flip-card__front {
+  background: var(--color-surface);
+  transform: rotateY(0deg);
+  border-radius: var(--radius-card) !important;
+  overflow: hidden !important;
+}
+
+/* Back Face: Revealed Dossier side */
+.flip-card__back {
+  transform: rotateY(180deg);
+  background: var(--color-surface);
+  border-radius: var(--radius-card) !important;
+  overflow: hidden !important;
+}
+
+/* Back Face when INNOCENT: Rich Emerald/Green dossier */
+.flip-card__back[data-status="INNOCENT"] {
+  background: var(--color-positive-bg) !important;
+  border-color: var(--color-positive) !important;
+  box-shadow: 0 5px 0 rgba(21, 128, 61, 0.35);
+}
+
+/* Back Face when CRIMINAL: Rich Crimson/Red dossier */
+.flip-card__back[data-status="CRIMINAL"] {
+  background: var(--color-negative-bg) !important;
+  border-color: var(--color-negative) !important;
+  box-shadow: 0 5px 0 rgba(185, 28, 28, 0.35);
 }
 
 /* Selected state: highlighted accent border */
 .flip-card[data-selected="true"] .flip-card__face {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-card);
+  border-color: var(--color-accent) !important;
+  box-shadow: 0 0 0 3px var(--color-accent), var(--shadow-card) !important;
 }
 
 /* Highlighted state by a clue */
 .flip-card[data-highlighted="true"] .flip-card__face {
-  border-color: var(--color-highlight-border);
-  background: var(--color-highlight);
-  box-shadow: 0 0 0 3px var(--color-highlight-border), var(--shadow-card);
+  border-color: var(--color-highlight-border) !important;
+  box-shadow: 0 0 0 3px var(--color-highlight-border), var(--shadow-card) !important;
 }
 
-/* Pressed physical tactile response */
-.flip-card:active .flip-card__face {
+/* Pressed tactile response (on outer button) */
+.flip-card:active {
   transform: translateY(2px);
-  box-shadow: var(--shadow-card-pressed);
 }
 
-/* Face-down (Front side before flipped) */
-.flip-card__front {
-  background: var(--color-surface);
-}
-
-/* Face-up (Back side after flipped/proved) */
-.flip-card__back {
-  transform: rotateY(180deg);
-  background: var(--color-surface);
-}
-
-/* Rejection Shake Animation (Tier 2 game-feel) */
+/* Rejection Shake Animation (applied on button, never touching 3D inner) */
 .flip-card[data-rejected="true"] {
-  outline: 2px solid var(--color-negative);
-  outline-offset: 2px;
-}
-
-.flip-card[data-rejected="true"] .flip-card__inner {
-  animation: flip-card-shake var(--dur-state) var(--ease-out) 1;
+  animation: flip-card-shake 400ms var(--ease-out) 1;
 }
 
 @keyframes flip-card-shake {
@@ -92,4 +125,25 @@
   60% { transform: translateX(-4px); }
   85% { transform: translateX(2px); }
   100% { transform: translateX(0); }
+}
+
+/* Tactile Pulse on clicking already-revealed card (NO rotateY override, NO flicker, NO disappearing!) */
+.flip-card[data-pulsing="true"] {
+  animation: card-gentle-pulse 320ms cubic-bezier(0.25, 1, 0.5, 1);
+  z-index: 10;
+}
+
+@keyframes card-gentle-pulse {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  45% {
+    transform: scale(1.06);
+    filter: brightness(1.08);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
 }

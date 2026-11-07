@@ -69,6 +69,13 @@ Render hỗ trợ triển khai ứng dụng Web Python FastAPI cực kỳ dễ d
 ---
 
 ## 4. Các tính năng nổi bật của Giao diện
+- **Hệ thống Đa Màn Chơi (3x3, 4x4, 5x5)**: Menu chọn màn trước khi chơi với 3 cấp độ:
+  - *Vụ án 1 (3x3)*: Tân binh - 9 nghi phạm.
+  - *Vụ án 2 (4x4)*: Thám tử tập sự - 16 nghi phạm.
+  - *Vụ án 3 (5x5)*: Bậc thầy phá án - 25 nghi phạm (dựa trên Figure 1 của đề bài).
+- **Tông màu giấy thám tử ấm áp (Warm Parchment Theme)**: Nền giấy vintage ấm áp, các thẻ màu ngà với viền sepia nổi khối xúc giác (thay vì màu trắng đơn điệu).
+- **Popup Phán Đoán Hiện Đại (Verdict Modal)**: Chạm vào thẻ chưa mở sẽ làm mờ hậu cảnh và phóng to thẻ nghi phạm kèm 2 nút bấm Xanh (Vô tội) / Đỏ (Tội phạm) tinh tế.
+- **Hiệu ứng soi manh mối (Inspect Pulse)**: Khi click vào thẻ đã mở, thẻ sẽ nở nhẹ (scale bounce) và sáng lên kèm highlight các ô liên quan mà không bị xoay lại.
 - **Theme tươi sáng & Dark mode**: Hỗ trợ chuyển đổi giao diện Sáng / Tối mượt mà (tự lưu cấu hình vào LocalStorage).
 - **9 Avatar AI độc bản**: Hình vẽ sắc nét cho 9 nhân vật theo từng nghề nghiệp (Cảnh sát, Bác sĩ, Thám tử, Đầu bếp, Nông dân, Phi hành gia, Luật sư, Thư ký).
 - **Cơ chế lật thẻ 3D vật lý (FlipCard)**: Lật thẻ công khai khi phán đoán đúng, rung lắc cảnh báo khi đoán mò hoặc mâu thuẫn.

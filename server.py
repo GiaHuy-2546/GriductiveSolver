@@ -2,7 +2,7 @@
 server.py - FastAPI Backend Server for Griductive Game
 ======================================================
 Serves the game engine API for local development and Render/Vercel deployment.
-Includes CORS support so the React frontend on Vercel can connect seamlessly.
+Includes multi-level support (3x3, 4x4, 5x5) and CORS configuration.
 """
 
 from fastapi import FastAPI, HTTPException
@@ -10,15 +10,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
 
-from game import GameEngine, Status, get_sample_3x3_puzzle
+from game import GameEngine, Status
+import puzzles
 
 app = FastAPI(
     title="Griductive Solver API",
     description="Backend API for the Griductive Deduction Game",
-    version="1.0.0"
+    version="1.1.0"
 )
 
-# Configure CORS to allow any origin (e.g., localhost, Vercel preview/production URLs)
+# Configure CORS to allow any origin (localhost, Vercel, etc.)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -27,14 +28,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Global in-memory game engine instance
-puzzle_data = get_sample_3x3_puzzle()
-engine = GameEngine(puzzle_data)
+# Global in-memory game engine instance and active level
+current_level_id = "level_1_3x3"
+current_puzzle_data = puzzles.get_level_by_id(current_level_id)
+engine = GameEngine(current_puzzle_data)
 
 
 class VerdictRequest(BaseModel):
     target: str          # e.g., "B1" or "Bob"
     status: str          # "CRIMINAL" or "INNOCENT"
+
+
+class SelectLevelRequest(BaseModel):
+    level_id: str
 
 
 def serialize_public_state(engine_instance: GameEngine) -> dict:
@@ -72,6 +78,10 @@ def serialize_public_state(engine_instance: GameEngine) -> dict:
         cells.append(cell_dict)
 
     return {
+        "level_id": current_level_id,
+        "level_name": current_puzzle_data.get("name", "Vụ án"),
+        "level_name_en": current_puzzle_data.get("name_en", "Case"),
+        "difficulty": current_puzzle_data.get("difficulty", "Normal"),
         "size": engine_instance.board.size,
         "is_won": engine_instance.is_game_won(),
         "cells": cells,
@@ -86,8 +96,32 @@ def read_root():
     return {
         "name": "Griductive Solver API",
         "status": "online",
+        "current_level": current_level_id,
         "docs": "/docs",
-        "game_state_endpoint": "/api/state"
+        "endpoints": ["/api/levels", "/api/state", "/api/verdict", "/api/hint", "/api/auto-solve", "/api/restart"]
+    }
+
+
+@app.get("/api/levels")
+def get_levels():
+    """Returns metadata for all available levels (3x3, 4x4, 5x5)."""
+    return {
+        "current_level_id": current_level_id,
+        "levels": puzzles.get_all_levels()
+    }
+
+
+@app.post("/api/levels/select")
+def select_level(req: SelectLevelRequest):
+    """Switches the active level and re-initializes the game engine."""
+    global current_level_id, current_puzzle_data, engine
+    level_id = req.level_id
+    current_puzzle_data = puzzles.get_level_by_id(level_id)
+    current_level_id = current_puzzle_data["id"]
+    engine = GameEngine(current_puzzle_data)
+    return {
+        "message": f"Switched to level: {current_puzzle_data['name']}",
+        "state": serialize_public_state(engine)
     }
 
 

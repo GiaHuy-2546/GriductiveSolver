@@ -25,6 +25,10 @@ export interface CellData {
 }
 
 export interface GameState {
+  level_id?: string;
+  level_name?: string;
+  level_name_en?: string;
+  difficulty?: string;
   size: number;
   is_won: boolean;
   cells: CellData[];
