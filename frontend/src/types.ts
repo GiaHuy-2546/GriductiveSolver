@@ -25,6 +25,7 @@ export interface CellData {
 }
 
 export interface GameState {
+  session_id?: string;
   level_id?: string;
   level_name?: string;
   level_name_en?: string;
