@@ -42,6 +42,8 @@ export const VerdictModal: React.FC<VerdictModalProps> = ({
         style={{
           width: "100%",
           maxWidth: "380px",
+          maxHeight: "90dvh",
+          overflowY: "auto",
           backgroundColor: "var(--color-surface)",
           border: "2px solid var(--color-line)",
           borderRadius: "var(--radius-panel)",

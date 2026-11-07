@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { formatClock } from "../hooks/useTimer";
 import {
   Lightbulb,
@@ -10,6 +10,9 @@ import {
   Moon,
   Search,
   Highlighter,
+  MoreVertical,
+  X,
+  ChevronLeft,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -53,46 +56,76 @@ export const Header: React.FC<HeaderProps> = ({
   lang,
   isBusy = false,
 }) => {
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Close mobile dropdown menu when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    if (isMobileMenuOpen) {
+      document.addEventListener("mousedown", handleOutsideClick);
+    }
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [isMobileMenuOpen]);
+
   return (
     <header
       style={{
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: "12px 16px",
+        padding: "8px 12px",
         background: "var(--color-surface)",
         borderBottom: "2px solid var(--color-line)",
         position: "sticky",
         top: 0,
         zIndex: 20,
+        gap: "8px",
       }}
     >
       {/* Left: Brand title, level badge & Menu button */}
-      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
         <button
           type="button"
           onClick={onBackToMenu}
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "6px",
-            padding: "6px 10px",
+            gap: "4px",
+            padding: "6px 8px",
             borderRadius: "var(--radius-control)",
             background: "var(--color-surface-raised)",
             border: "1px solid var(--color-line)",
             fontWeight: 800,
-            fontSize: "0.82rem",
+            fontSize: "0.8rem",
             color: "var(--color-ink)",
+            flexShrink: 0,
           }}
           title={lang === "vi" ? "Về màn hình chính" : "Return to Menu"}
         >
-          <Search size={16} strokeWidth={2.5} color="var(--color-accent)" />
+          <ChevronLeft size={16} strokeWidth={2.5} color="var(--color-accent)" />
           <span>Menu</span>
         </button>
 
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <span style={{ fontSize: "1rem", fontWeight: 800, color: "var(--color-ink)", letterSpacing: "-0.02em" }}>
+        <div style={{ minWidth: 0, overflow: "hidden" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+            <span
+              style={{
+                fontSize: "0.92rem",
+                fontWeight: 800,
+                color: "var(--color-ink)",
+                letterSpacing: "-0.02em",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                maxWidth: "160px",
+              }}
+              title={levelName || "Griductive"}
+            >
               {levelName || "Griductive"}
             </span>
             <span
@@ -101,15 +134,23 @@ export const Header: React.FC<HeaderProps> = ({
                 fontWeight: 800,
                 background: "var(--color-surface-raised)",
                 color: "var(--color-accent)",
-                padding: "1px 6px",
+                padding: "1px 5px",
                 borderRadius: "var(--radius-chip)",
                 border: "1px solid var(--color-line)",
+                flexShrink: 0,
               }}
             >
               {gridSize}x{gridSize}
             </span>
           </div>
-          <div style={{ fontSize: "0.72rem", color: "var(--color-ink-muted)", fontWeight: 600 }}>
+          <div
+            style={{
+              fontSize: "0.7rem",
+              color: "var(--color-ink-muted)",
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+            }}
+          >
             {lang === "vi" ? `Tiến độ: ${solvedCount}/${totalCount}` : `Progress: ${solvedCount}/${totalCount}`}
           </div>
         </div>
@@ -121,23 +162,32 @@ export const Header: React.FC<HeaderProps> = ({
         style={{
           background: "var(--color-surface-raised)",
           border: "1px solid var(--color-line)",
-          padding: "6px 12px",
+          padding: "5px 10px",
           borderRadius: "var(--radius-chip)",
-          fontSize: "0.95rem",
+          fontSize: "0.88rem",
           fontWeight: 700,
           color: "var(--color-ink)",
           display: "flex",
           alignItems: "center",
-          gap: "6px",
+          gap: "5px",
+          flexShrink: 0,
         }}
         title={lang === "vi" ? "Thời gian phá án" : "Elapsed time"}
       >
-        <span style={{ display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "var(--color-accent)" }} />
+        <span
+          style={{
+            display: "inline-block",
+            width: "7px",
+            height: "7px",
+            borderRadius: "50%",
+            background: "var(--color-accent)",
+          }}
+        />
         {formatClock(timerMs)}
       </div>
 
-      {/* Right: Quick actions & Menu */}
-      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+      {/* Right Controls: Desktop Layout (Full buttons with text) */}
+      <div className="header-desktop-actions">
         {/* Mark mode toggle button */}
         {onToggleMarkMode && (
           <button
@@ -160,8 +210,8 @@ export const Header: React.FC<HeaderProps> = ({
             }}
             title={
               lang === "vi"
-                ? "Bật/Tắt chế độ đánh dấu màu (hoặc giữ Shift + Click vào thẻ nhân vật)"
-                : "Toggle mark mode (or Shift + Click character card)"
+                ? "Bật/Tắt chế độ đánh dấu màu (hoặc giữ Shift + Click vào thẻ)"
+                : "Toggle mark mode (or Shift + Click card)"
             }
           >
             <Highlighter size={16} color={isMarkMode ? "#ffffff" : "var(--color-accent)"} />
@@ -192,11 +242,7 @@ export const Header: React.FC<HeaderProps> = ({
             boxShadow: isHintActive ? "0 0 10px rgba(234, 179, 8, 0.45)" : "none",
             transition: "all var(--dur-state) ease",
           }}
-          title={
-            isHintActive
-              ? lang === "vi" ? "Click để xem đáp án và giải thích" : "Click to reveal answer"
-              : lang === "vi" ? "Gợi ý nước đi tiếp theo" : "Get a hint"
-          }
+          title={lang === "vi" ? "Gợi ý nước đi tiếp theo" : "Get a hint"}
         >
           <Lightbulb size={16} color="#eab308" />
           <span style={{ fontSize: "0.78rem" }}>
@@ -298,6 +344,214 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <HelpCircle size={16} />
         </button>
+      </div>
+
+      {/* Right Controls: Mobile Layout (Compact icon buttons + More dropdown) */}
+      <div className="header-mobile-actions" ref={menuRef} style={{ position: "relative" }}>
+        {/* Mobile Mark Button */}
+        {onToggleMarkMode && (
+          <button
+            type="button"
+            onClick={onToggleMarkMode}
+            disabled={isBusy}
+            style={{
+              padding: "7px",
+              borderRadius: "var(--radius-control)",
+              background: isMarkMode ? "var(--color-accent)" : "var(--color-surface-raised)",
+              border: `1.5px solid ${isMarkMode ? "var(--color-accent)" : "var(--color-line)"}`,
+              color: isMarkMode ? "#ffffff" : "var(--color-accent)",
+              display: "grid",
+              placeItems: "center",
+            }}
+            title={lang === "vi" ? "Đánh dấu màu" : "Mark mode"}
+          >
+            <Highlighter size={17} />
+          </button>
+        )}
+
+        {/* Mobile Hint Button */}
+        <button
+          type="button"
+          onClick={onHint}
+          disabled={isBusy}
+          style={{
+            padding: "7px",
+            borderRadius: "var(--radius-control)",
+            background: isHintActive ? "rgba(234, 179, 8, 0.22)" : "var(--color-surface-raised)",
+            border: `1.5px solid ${isHintActive ? "#eab308" : "var(--color-line)"}`,
+            color: isHintActive ? "#ca8a04" : "var(--color-ink)",
+            boxShadow: isHintActive ? "0 0 10px rgba(234, 179, 8, 0.55)" : "none",
+            display: "grid",
+            placeItems: "center",
+          }}
+          title={lang === "vi" ? "Gợi ý" : "Hint"}
+        >
+          <Lightbulb size={17} color="#eab308" />
+        </button>
+
+        {/* Mobile More Actions Trigger */}
+        <button
+          type="button"
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          style={{
+            padding: "7px",
+            borderRadius: "var(--radius-control)",
+            background: isMobileMenuOpen ? "var(--color-surface-raised)" : "var(--color-surface)",
+            border: "1.5px solid var(--color-line)",
+            color: "var(--color-ink)",
+            display: "grid",
+            placeItems: "center",
+          }}
+          title={lang === "vi" ? "Thao tác khác" : "More actions"}
+        >
+          {isMobileMenuOpen ? <X size={17} /> : <MoreVertical size={17} />}
+        </button>
+
+        {/* Mobile Dropdown Menu Popup */}
+        {isMobileMenuOpen && (
+          <div
+            style={{
+              position: "absolute",
+              top: "calc(100% + 8px)",
+              right: 0,
+              width: "210px",
+              backgroundColor: "var(--color-surface)",
+              border: "2px solid var(--color-line)",
+              borderRadius: "var(--radius-control)",
+              boxShadow: "var(--shadow-modal)",
+              padding: "6px",
+              zIndex: 100,
+              display: "flex",
+              flexDirection: "column",
+              gap: "4px",
+              animation: "popup-spring 180ms ease-out",
+            }}
+          >
+            {/* Auto Solve */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                onAutoSolve();
+              }}
+              disabled={isBusy}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "10px 12px",
+                borderRadius: "var(--radius-control)",
+                color: "var(--color-accent)",
+                fontWeight: 700,
+                fontSize: "0.85rem",
+                textAlign: "left",
+                width: "100%",
+              }}
+            >
+              <Play size={16} />
+              <span>{lang === "vi" ? "Tự động giải" : "Auto Solve"}</span>
+            </button>
+
+            {/* Restart Puzzle */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                onRestart();
+              }}
+              disabled={isBusy}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "10px 12px",
+                borderRadius: "var(--radius-control)",
+                color: "var(--color-ink)",
+                fontWeight: 700,
+                fontSize: "0.85rem",
+                textAlign: "left",
+                width: "100%",
+              }}
+            >
+              <RotateCcw size={16} color="var(--color-ink-muted)" />
+              <span>{lang === "vi" ? "Chơi lại từ đầu" : "Restart Puzzle"}</span>
+            </button>
+
+            {/* Theme Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                onToggleTheme();
+              }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "10px 12px",
+                borderRadius: "var(--radius-control)",
+                color: "var(--color-ink)",
+                fontWeight: 700,
+                fontSize: "0.85rem",
+                textAlign: "left",
+                width: "100%",
+              }}
+            >
+              {theme === "dark" ? <Sun size={16} color="#f59e0b" /> : <Moon size={16} />}
+              <span>{theme === "dark" ? (lang === "vi" ? "Giao diện Sáng" : "Light Mode") : (lang === "vi" ? "Giao diện Tối" : "Dark Mode")}</span>
+            </button>
+
+            <div style={{ height: "1px", background: "var(--color-line)", margin: "2px 0" }} />
+
+            {/* Settings */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                onOpenSettings();
+              }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "10px 12px",
+                borderRadius: "var(--radius-control)",
+                color: "var(--color-ink)",
+                fontWeight: 700,
+                fontSize: "0.85rem",
+                textAlign: "left",
+                width: "100%",
+              }}
+            >
+              <SettingsIcon size={16} />
+              <span>{lang === "vi" ? "Cài đặt" : "Settings"}</span>
+            </button>
+
+            {/* Help / Rules */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                onOpenMenu();
+              }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "10px 12px",
+                borderRadius: "var(--radius-control)",
+                color: "var(--color-ink)",
+                fontWeight: 700,
+                fontSize: "0.85rem",
+                textAlign: "left",
+                width: "100%",
+              }}
+            >
+              <HelpCircle size={16} />
+              <span>{lang === "vi" ? "Luật chơi" : "How to Play"}</span>
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

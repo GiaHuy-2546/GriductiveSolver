@@ -19,6 +19,7 @@ interface FlipCardProps {
   frontContent: React.ReactNode;
   backContent: React.ReactNode;
   ariaLabel?: string;
+  gridSize?: number;
 }
 
 export const FlipCard: React.FC<FlipCardProps> = ({
@@ -39,11 +40,15 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   frontContent,
   backContent,
   ariaLabel,
+  gridSize = 3,
 }) => {
+  const cardRadius = gridSize >= 5 ? "10px" : gridSize === 4 ? "14px" : "18px";
+
   return (
     <button
       type="button"
       className="flip-card"
+      style={{ "--radius-card": cardRadius } as React.CSSProperties}
       data-flipped={isFlipped}
       data-flipping={isFlipping}
       data-selected={isSelected}

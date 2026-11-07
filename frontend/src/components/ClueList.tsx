@@ -8,6 +8,7 @@ interface ClueListProps {
   onToggleHighlight: (clueId: string, cells: string[]) => void;
   dimmedCoords?: Set<string>;
   onToggleDimCoord?: (coord: string) => void;
+  onSelectInspect?: (clueId: string, cells: string[]) => void;
   lang: "vi" | "en";
 }
 
@@ -17,6 +18,7 @@ export const ClueList: React.FC<ClueListProps> = ({
   onToggleHighlight,
   dimmedCoords,
   onToggleDimCoord,
+  onSelectInspect,
   lang,
 }) => {
   return (
@@ -31,7 +33,7 @@ export const ClueList: React.FC<ClueListProps> = ({
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" }}>
         <h3 style={{ fontSize: "0.92rem", fontWeight: 800, color: "var(--color-ink)", display: "flex", alignItems: "center", gap: "6px" }}>
           <FileText size={16} color="var(--color-accent)" />
-          {lang === "vi" ? "Manh mối đã mở" : "Active Evidence Clues"}
+          {lang === "vi" ? "Hồ sơ manh mối đã mở" : "Active Evidence Clues"}
         </h3>
         <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-ink-muted)" }}>
           {clues.length} {lang === "vi" ? "manh mối" : "clues"}
@@ -39,13 +41,21 @@ export const ClueList: React.FC<ClueListProps> = ({
       </div>
 
       {clues.length === 0 ? (
-        <div style={{ padding: "16px", textAlign: "center", color: "var(--color-ink-muted)", fontSize: "0.85rem", fontStyle: "italic" }}>
-          {lang === "vi" ? "Chưa có manh mối nào được mở." : "No clues revealed yet."}
+        <div style={{ padding: "24px 16px", textAlign: "center", color: "var(--color-ink-muted)", fontSize: "0.85rem", fontStyle: "italic" }}>
+          {lang === "vi" ? "Chưa có manh mối nào được mở. Hãy chạm vào các thẻ để suy luận và phán đoán!" : "No clues revealed yet. Tap character cards to call verdicts!"}
         </div>
       ) : (
         clues.map((clue) => {
           const isHighlighted = activeHighlightId === clue.id;
           const isDimmed = Boolean(clue.source_coord && dimmedCoords?.has(clue.source_coord));
+
+          const handleInspect = () => {
+            if (onSelectInspect) {
+              onSelectInspect(clue.id, clue.referenced_cells);
+            } else {
+              onToggleHighlight(clue.id, clue.referenced_cells);
+            }
+          };
 
           return (
             <div
@@ -55,7 +65,7 @@ export const ClueList: React.FC<ClueListProps> = ({
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: "10px",
-                padding: "8px 10px",
+                padding: "10px 12px",
                 background: isHighlighted
                   ? "var(--color-highlight)"
                   : isDimmed
@@ -77,7 +87,7 @@ export const ClueList: React.FC<ClueListProps> = ({
                 onClick={() => clue.source_coord && onToggleDimCoord?.(clue.source_coord)}
                 title={lang === "vi" ? "Bấm để ẩn / gạch gợi ý đã dùng" : "Click to cross out used clue"}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "3px" }}>
                   <span
                     style={{
                       fontSize: "0.68rem",
@@ -91,7 +101,7 @@ export const ClueList: React.FC<ClueListProps> = ({
                   >
                     {clue.source_coord}
                   </span>
-                  <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--color-ink-muted)" }}>
+                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-ink-muted)" }}>
                     {clue.source_name}
                   </span>
                   {isDimmed && (
@@ -118,7 +128,7 @@ export const ClueList: React.FC<ClueListProps> = ({
                     fontSize: "0.82rem",
                     fontWeight: 600,
                     color: "var(--color-ink)",
-                    lineHeight: 1.3,
+                    lineHeight: 1.35,
                     textDecoration: isDimmed ? "line-through" : "none",
                   }}
                 >
@@ -129,13 +139,13 @@ export const ClueList: React.FC<ClueListProps> = ({
               {/* Highlight toggle button */}
               <button
                 type="button"
-                onClick={() => onToggleHighlight(clue.id, clue.referenced_cells)}
+                onClick={handleInspect}
                 style={{
                   display: "flex",
                   alignItems: "center",
                   gap: "4px",
-                  padding: "5px 8px",
-                  fontSize: "0.72rem",
+                  padding: "7px 10px",
+                  fontSize: "0.75rem",
                   fontWeight: 700,
                   borderRadius: "var(--radius-control)",
                   background: isHighlighted ? "var(--color-accent)" : "var(--color-surface-raised)",
@@ -144,10 +154,10 @@ export const ClueList: React.FC<ClueListProps> = ({
                   flexShrink: 0,
                   opacity: isDimmed ? 0.6 : 1,
                 }}
-                title={lang === "vi" ? "Highlight các ô clue này tham chiếu" : "Highlight cells counted by this clue"}
+                title={lang === "vi" ? "Soi các ô clue này tham chiếu trên bàn cờ" : "Inspect highlighted cells on board"}
               >
-                {isHighlighted ? <Check size={13} /> : <Eye size={13} />}
-                <span>{isHighlighted ? (lang === "vi" ? "Bật" : "On") : (lang === "vi" ? "Soi" : "Inspect")}</span>
+                {isHighlighted ? <Check size={14} /> : <Eye size={14} />}
+                <span>{isHighlighted ? (lang === "vi" ? "Đang soi" : "Active") : (lang === "vi" ? "Soi ô" : "Inspect")}</span>
               </button>
             </div>
           );
