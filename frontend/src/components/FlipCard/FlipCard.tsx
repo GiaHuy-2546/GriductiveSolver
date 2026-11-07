@@ -42,7 +42,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   ariaLabel,
   gridSize = 3,
 }) => {
-  const cardRadius = gridSize >= 5 ? "10px" : gridSize === 4 ? "14px" : "18px";
+  const cardRadius = gridSize >= 5 ? "8px" : gridSize === 4 ? "12px" : "16px";
 
   return (
     <button
