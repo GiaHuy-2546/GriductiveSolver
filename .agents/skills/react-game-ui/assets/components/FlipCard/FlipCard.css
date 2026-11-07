@@ -1,0 +1,68 @@
+.flip-card {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  position: relative;
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  aspect-ratio: 3 / 4;
+  perspective: 800px;
+  cursor: pointer;
+  border-radius: var(--radius-tile);
+  touch-action: manipulation;
+}
+
+.flip-card:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.flip-card:disabled {
+  cursor: default;
+}
+
+.flip-card__inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform var(--dur-result) var(--ease-out);
+}
+
+.flip-card[data-flipped="true"] .flip-card__inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card__face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-card__back {
+  transform: rotateY(180deg);
+  background: var(--color-surface-raised);
+}
+
+/* Rejection: motion plus a static outline, so it still reads with reduced motion. */
+.flip-card[data-rejected] {
+  outline: 2px solid var(--color-negative);
+  outline-offset: 2px;
+}
+
+.flip-card[data-rejected] .flip-card__inner {
+  animation: flip-card-shake var(--dur-state) var(--ease-out) 1;
+}
+
+@keyframes flip-card-shake {
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}

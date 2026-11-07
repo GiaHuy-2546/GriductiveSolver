@@ -1,0 +1,95 @@
+.flip-card {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  perspective: 1000px;
+  cursor: pointer;
+  border-radius: var(--radius-card);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.flip-card:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.flip-card__inner {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform var(--dur-result) var(--ease-spring);
+}
+
+.flip-card[data-flipped="true"] .flip-card__inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: inherit;
+  border: 2px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  transition: border-color var(--dur-state) ease, box-shadow var(--dur-press) ease, transform var(--dur-press) ease;
+}
+
+/* Selected state: highlighted accent border */
+.flip-card[data-selected="true"] .flip-card__face {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-card);
+}
+
+/* Highlighted state by a clue */
+.flip-card[data-highlighted="true"] .flip-card__face {
+  border-color: var(--color-highlight-border);
+  background: var(--color-highlight);
+  box-shadow: 0 0 0 3px var(--color-highlight-border), var(--shadow-card);
+}
+
+/* Pressed physical tactile response */
+.flip-card:active .flip-card__face {
+  transform: translateY(2px);
+  box-shadow: var(--shadow-card-pressed);
+}
+
+/* Face-down (Front side before flipped) */
+.flip-card__front {
+  background: var(--color-surface);
+}
+
+/* Face-up (Back side after flipped/proved) */
+.flip-card__back {
+  transform: rotateY(180deg);
+  background: var(--color-surface);
+}
+
+/* Rejection Shake Animation (Tier 2 game-feel) */
+.flip-card[data-rejected="true"] {
+  outline: 2px solid var(--color-negative);
+  outline-offset: 2px;
+}
+
+.flip-card[data-rejected="true"] .flip-card__inner {
+  animation: flip-card-shake var(--dur-state) var(--ease-out) 1;
+}
+
+@keyframes flip-card-shake {
+  15% { transform: translateX(-6px); }
+  35% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  85% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
