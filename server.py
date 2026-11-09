@@ -34,6 +34,13 @@ app.add_middleware(
 )
 
 
+@app.get("/api/health")
+@app.get("/health")
+def health_check():
+    """Lightweight ping/health-check for frontend connection and cloud warm-up verification."""
+    return {"status": "ok", "time": time.time(), "message": "Griductive API is live"}
+
+
 class GameSession:
     """Encapsulates a private game instance for an individual player."""
     def __init__(self, session_id: str, level_id: str = "level_1_3x3"):
