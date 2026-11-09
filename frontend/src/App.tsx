@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { api, getSessionId, resetSessionId } from "./api";
+import { api, getSessionId, resetSessionId, API_BASE_URL } from "./api";
 import { CellData, GameState, SettingsConfig, HintResponse } from "./types";
 import { sound } from "./sound";
 import { useTimer } from "./hooks/useTimer";
@@ -13,6 +13,7 @@ import { VerdictModal } from "./components/VerdictModal";
 import { MainMenu, LevelInfo } from "./components/MainMenu";
 import { FeedbackToast, ToastMessage } from "./components/FeedbackToast";
 import { HintModal } from "./components/HintModal";
+import { ServerLoadingScreen } from "./components/ServerLoadingScreen";
 import { AlertCircle, RefreshCw, Trophy, ArrowRight, Eye, Grid, FileText, Check } from "lucide-react";
 
 export const DEFAULT_LEVELS: LevelInfo[] = [
@@ -89,6 +90,8 @@ export function App() {
   const [currentLevelId, setCurrentLevelId] = useState<string>("level_1_3x3");
 
   const [loading, setLoading] = useState<boolean>(false);
+  const [serverReady, setServerReady] = useState<boolean>(false);
+  const [serverStatus, setServerStatus] = useState<"checking" | "connected" | "error">("checking");
   const [apiError, setApiError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
 
@@ -171,14 +174,18 @@ export function App() {
     }
   }, []);
 
-  // Fetch game state and levels from backend
+  // Fetch game state and levels from backend, verifying connection before opening menu
   const loadInitialData = useCallback(async () => {
     try {
       setLoading(true);
+      setServerStatus("checking");
       setApiError(null);
 
-      // Fetch level list
-      const levelsData = await api.getLevels().catch(() => null);
+      // Verify connection to backend server healthcheck
+      await api.checkHealth().catch(() => null);
+
+      // Fetch level list from backend
+      const levelsData = await api.getLevels();
       if (levelsData && levelsData.levels) {
         setLevels(levelsData.levels);
         if (levelsData.current_level_id) {
@@ -186,7 +193,7 @@ export function App() {
         }
       }
 
-      // Fetch current game state
+      // Fetch current game state from backend
       const state = await api.getGameState();
       if (state && state.cells) {
         setGameState(state);
@@ -194,9 +201,16 @@ export function App() {
           setCurrentLevelId(state.level_id);
         }
       }
+
+      // Server successfully responded! Reveal game menu
+      setServerStatus("connected");
+      setServerReady(true);
+      setApiError(null);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Cannot connect to backend server";
       setApiError(msg);
+      setServerStatus("error");
+      setServerReady(false);
     } finally {
       setLoading(false);
     }
@@ -559,6 +573,41 @@ export function App() {
   };
 
   const gridSize = gameState.size || 3;
+
+  // Gatekeeper: only reveal game menu after backend server responds and verifies ready
+  if (!serverReady) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          minHeight: "100vh",
+          backgroundColor: "var(--color-bg)",
+        }}
+      >
+        <ServerLoadingScreen
+          status={serverStatus}
+          errorMessage={apiError}
+          onRetry={loadInitialData}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          lang={settings.language}
+        />
+
+        {/* Settings Modal (accessible from loading screen so player can adjust Server URL) */}
+        <SettingsModal
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          settings={settings}
+          onUpdateSettings={(newVals) => setSettings((s) => ({ ...s, ...newVals }))}
+          apiUrl={API_BASE_URL}
+          sessionId={getSessionId()}
+          onResetSession={handleResetSession}
+        />
+
+        <FeedbackToast toast={toast} onDismiss={() => setToast(null)} />
+      </div>
+    );
+  }
 
   return (
     <div

@@ -1,6 +1,7 @@
 import { AutoSolveResponse, GameState, HintResponse, VerdictResponse } from "./types";
 
-const BASE_URL = import.meta.env.VITE_API_URL || "";
+export const API_BASE_URL = import.meta.env.VITE_API_URL || "";
+const BASE_URL = API_BASE_URL;
 const SESSION_KEY = "griductive_session_id";
 
 /**
@@ -61,6 +62,22 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 export const api = {
+  async checkHealth(): Promise<{ status: string; time?: number; message?: string }> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(`${BASE_URL}/api/health`, {
+        headers: getHeaders(),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      return handleResponse(res);
+    } catch (err) {
+      clearTimeout(timeoutId);
+      throw err;
+    }
+  },
+
   async getLevels(): Promise<{ current_level_id: string; levels: any[]; session_id?: string }> {
     const res = await fetch(`${BASE_URL}/api/levels`, {
       headers: getHeaders(),
