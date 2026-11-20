@@ -1,0 +1,13 @@
+puzzle_id,puzzle_name,size,heuristic,mode,solved,solved_count,total_cells,primary_vars,aux_vars,initial_clauses,final_clauses,avg_clauses,sat_calls,decisions,propagations,backtracks,dpll_runtime,total_runtime,deduction_steps,reveal_waves,status,error
+p3x3_01,3x3-01: Chuẩn mực,3,moms,step,True,9,9,9,0,5,43,29.22,88,19,543,0,0.0011,0.0017,8,8,SOLVED,
+p3x3_02,3x3-02: Ràng buộc tối thiểu (AT_LEAST),3,moms,step,True,9,9,9,0,4,30,17.33,88,14,500,0,0.0006,0.001,8,8,SOLVED,
+p3x3_03,3x3-03: Kéo theo logic (IMPLIES),3,moms,step,True,9,9,9,0,2,26,14.89,88,0,456,0,0.0005,0.0008,8,8,SOLVED,
+p3x3_04,3x3-04: Chiếm đa số (MAJORITY),3,moms,step,True,9,9,9,0,5,30,18.33,88,0,525,0,0.0007,0.0013,8,8,SOLVED,
+p3x3_05,3x3-05: Toàn diện mọi Clue,3,moms,step,True,9,9,9,0,5,30,17.44,88,0,514,0,0.0006,0.001,8,8,SOLVED,
+p4x4_01,4x4-01: Khu phố 16 người,4,moms,step,True,16,16,16,0,8,77,44.5,270,0,2468,0,0.005,0.0069,15,15,SOLVED,
+p4x4_02,"4x4-02: Mạng lưới Hàng xóm (AT_LEAST, AT_MOST)",4,moms,step,True,16,16,16,0,8,84,50.88,270,92,2619,0,0.006,0.0083,15,15,SOLVED,
+p4x4_03,4x4-03: Chuỗi suy luận IMPLIES,4,moms,step,True,16,16,16,0,8,76,43.88,270,0,2495,0,0.0045,0.0062,15,15,SOLVED,
+p4x4_04,4x4-04: Đa số Hàng Cột (MAJORITY),4,moms,step,True,16,16,16,0,8,75,43.25,270,0,2468,0,0.0052,0.0069,15,15,SOLVED,
+p4x4_05,4x4-05: Mạng lưới Phức hợp Toàn diện,4,moms,step,True,16,16,16,0,8,83,50.06,270,92,2646,0,0.0053,0.0072,15,15,SOLVED,
+p5x5_01,5x5-01: Đường chéo Đại án (25 ô),5,moms,step,True,25,25,25,0,12,146,82.52,648,0,8651,0,0.0257,0.0324,24,24,SOLVED,
+p5x5_02,5x5-02: Ma trận Chịu tải (Stress Test 25 ô),5,moms,step,True,25,25,25,0,12,152,88.08,648,0,8712,0,0.0249,0.0315,24,24,SOLVED,

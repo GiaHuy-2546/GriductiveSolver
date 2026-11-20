@@ -12,6 +12,14 @@ Full clue coverage:
 All puzzles are guaranteed to be 100% solvable without guessing.
 """
 
+import sys
+import os
+
+# Ensure project root is in sys.path
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 from backend.Components.components import Status
 from puzzles import get_level_1_3x3, get_level_2_4x4, get_level_3_5x5
 
