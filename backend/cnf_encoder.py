@@ -56,6 +56,23 @@ class CNFEncoder:
         vb = self._get_var(coord_b)
         return [[va, vb], [-va, -vb]]
 
+    def encode_implies(self, coord_a: str, coord_b: str) -> list[list[int]]:
+        """
+        IMPLIES (Extension 1): If person A is criminal, then person B is criminal (C_a -> C_b).
+        CNF: ~C_a v C_b
+        """
+        va = self._get_var(coord_a)
+        vb = self._get_var(coord_b)
+        return [[-va, vb]]
+
+    def encode_majority(self, region_coords: list[str], is_criminal: bool = True) -> list[list[int]]:
+        """
+        MAJORITY (Extension 2): Majority of people in the region satisfy the target role.
+        Equivalent to AT_LEAST(k) with k = len(region_coords) // 2 + 1.
+        """
+        k = len(region_coords) // 2 + 1
+        return self.encode_at_least(region_coords, k, is_criminal)
+
     def encode_at_least(self, region_coords: list[str], k: int, is_criminal: bool = True) -> list[list[int]]:
         """
         AT_LEAST: At least k people in the region satisfy the target role.
@@ -133,6 +150,10 @@ class CNFEncoder:
             return self.encode_at_least(cells, params["k"], is_crim)
         elif ctype == ClueType.AT_MOST:
             return self.encode_at_most(cells, params["k"], is_crim)
+        elif ctype == ClueType.IMPLIES:
+            return self.encode_implies(cells[0], cells[1])
+        elif ctype == ClueType.MAJORITY:
+            return self.encode_majority(cells, is_crim)
         else:
             raise ValueError(f"Unsupported clue type: {ctype}")
 
@@ -199,4 +220,10 @@ class CNFEncoder:
                 return count >= k
             elif ctype == ClueType.AT_MOST:
                 return count <= k
+        elif ctype == ClueType.IMPLIES:
+            return (not assignment[cells[0]]) or assignment[cells[1]]
+        elif ctype == ClueType.MAJORITY:
+            count = sum(1 for c in cells if assignment[c] == is_crim)
+            k = len(cells) // 2 + 1
+            return count >= k
         return False
