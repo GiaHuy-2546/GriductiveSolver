@@ -30,8 +30,15 @@ import threading
 import time
 from typing import Optional
 
-# Ensure project root is in sys.path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Ensure project root and script dir are in sys.path
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
+
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
 
 from game import GameEngine
 import benchmark_puzzles
@@ -130,13 +137,17 @@ def export_to_csv(results: list[dict], filepath: str):
     """Writes list of metric dicts to a CSV file."""
     if not results:
         return
+    # Default to RESULTS_DIR if just a filename is provided
+    if not os.path.isabs(filepath) and not os.path.dirname(filepath):
+        filepath = os.path.join(RESULTS_DIR, filepath)
+    
+    os.makedirs(os.path.dirname(filepath), exist_ok=True)
     keys = list(results[0].keys())
-    os.makedirs(os.path.dirname(filepath) if os.path.dirname(filepath) else ".", exist_ok=True)
     with open(filepath, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=keys)
         writer.writeheader()
         writer.writerows(results)
-    print(f"-> Exported {len(results)} records to: {filepath}")
+    print(f"-> Đã ghi {len(results)} dòng ra: {os.path.relpath(filepath, PROJECT_ROOT)}")
 
 
 def run_benchmark_suite(
@@ -177,20 +188,24 @@ def main():
     if args.all_comparisons:
         # 1. Baseline: min_var + step
         res_base = run_benchmark_suite(all_puzzles, heuristic="min_var", wave_mode=False, timeout=args.timeout)
-        export_to_csv(res_base, "experiments_baseline_step.csv")
+        export_to_csv(res_base, "baseline_step.csv")
 
         # 2. Heuristic MOMs: moms + step
         res_moms = run_benchmark_suite(all_puzzles, heuristic="moms", wave_mode=False, timeout=args.timeout)
-        export_to_csv(res_moms, "experiments_heuristic_moms.csv")
+        export_to_csv(res_moms, "heuristic_moms.csv")
 
         # 3. Deduction Mode: min_var + wave
         res_wave = run_benchmark_suite(all_puzzles, heuristic="min_var", wave_mode=True, timeout=args.timeout)
-        export_to_csv(res_wave, "experiments_mode_wave.csv")
+        export_to_csv(res_wave, "mode_wave.csv")
 
         # Combine all for comprehensive analysis
         all_results = res_base + res_moms + res_wave
-        export_to_csv(all_results, "experiments_all_comparisons.csv")
-        print("[SUCCESS] Đã chạy xong và ghi toàn bộ kết quả ra các file CSV.")
+        export_to_csv(all_results, "all_comparisons.csv")
+        print("\n[SUCCESS] Đã chạy xong và lưu kết quả vào thư mục: experiments/results/")
+        print("  - experiments/results/baseline_step.csv")
+        print("  - experiments/results/heuristic_moms.csv")
+        print("  - experiments/results/mode_wave.csv")
+        print("  - experiments/results/all_comparisons.csv")
         return
 
     # Single configuration run
