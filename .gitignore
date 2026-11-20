@@ -1,6 +1,12 @@
 __pycache__/
 *.py[cod]
 
+# Python virtual environment (Do NOT push to Git)
+.venv/
+venv/
+ENV/
+env/
+
 # Agents metadata & temporary skills
 .agents/
 

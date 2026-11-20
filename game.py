@@ -8,6 +8,7 @@ Chỉ chứa các định nghĩa cốt lõi của Phần 4.1:
 - Các điều khiển: Load, Restart, Hint, Auto Solve và Highlight clue.
 """
 
+import time
 from typing import Optional
 import solver
 from backend.Components.board import Board
@@ -84,14 +85,17 @@ class GameEngine:
     Nắm toàn bộ bài toán, lời giải ẩn và các clue chưa mở.
     Quản lý luồng chơi: nhận phán đoán, lật bài nếu đúng, từ chối nếu đoán mò hoặc sai.
     """
-    def __init__(self, puzzle_data: dict):
+    def __init__(self, puzzle_data: dict, heuristic: str = "min_var"):
         self.puzzle_data = puzzle_data
+        self.heuristic = heuristic
         self.board: Optional[Board] = None
         self.logic_agent: Optional[LogicAgent] = None
-        self.load_puzzle(puzzle_data)
+        self.load_puzzle(puzzle_data, heuristic=heuristic)
 
-    def load_puzzle(self, puzzle_data: dict):
+    def load_puzzle(self, puzzle_data: dict, heuristic: Optional[str] = None):
         """Khởi tạo hoặc nạp một câu đố mới."""
+        if heuristic is not None:
+            self.heuristic = heuristic
         self.board = Board(puzzle_data["size"])
         for item in puzzle_data["cells"]:
             self.board.name_to_coord[item["character"]["name"]] = item["coord"]
@@ -123,7 +127,7 @@ class GameEngine:
             )
 
         # Khởi tạo LogicAgent độc lập và chỉ nạp dữ liệu công khai ban đầu
-        self.logic_agent = LogicAgent(self.board.get_all_coords())
+        self.logic_agent = LogicAgent(self.board.get_all_coords(), heuristic=self.heuristic)
         for cell in self.board.cells.values():
             if cell.is_revealed:
                 self.logic_agent.add_revealed_card(cell.coord, cell.proved_status, cell.clue)
@@ -186,6 +190,79 @@ class GameEngine:
     def is_game_won(self) -> bool:
         """Kiểm tra toàn bộ ô đã được lật mở hay chưa."""
         return all(c.is_revealed for c in self.board.cells.values())
+
+    def solve_with_metrics(self, heuristic: str = "min_var", wave_mode: bool = False) -> dict:
+        """
+        Chạy giải tự động và thu thập đầy đủ 6 nhóm chỉ số thực nghiệm (Mục 4.5):
+        1. Số biến chính và biến phụ (primary_vars, aux_vars)
+        2. Số mệnh đề CNF (initial_clauses, final_clauses, avg_clauses)
+        3. Số lần gọi bộ giải SAT (sat_calls)
+        4. Số lần rẽ nhánh, lan truyền đơn vị, và quay lui (decisions, propagations, backtracks)
+        5. Số bước suy diễn (deduction_steps) hoặc số đợt lật bài (reveal_waves)
+        6. Thời gian chạy (runtime)
+        """
+        self.load_puzzle(self.puzzle_data, heuristic=heuristic)
+        start_time = time.perf_counter()
+
+        _, init_kb_info = self.logic_agent.encoder.build_kb(
+            self.logic_agent.revealed_clues,
+            self.logic_agent.proved_statuses
+        )
+        clause_counts = [init_kb_info["num_clauses"]]
+
+        step_count = 0
+        wave_count = 0
+
+        while not self.is_game_won():
+            forced = self.logic_agent.find_forced_verdicts()
+            if not forced:
+                break
+            wave_count += 1
+            if wave_mode:
+                for coord, st in forced:
+                    self.submit_verdict(coord, st)
+                    step_count += 1
+                _, cur_kb = self.logic_agent.encoder.build_kb(
+                    self.logic_agent.revealed_clues,
+                    self.logic_agent.proved_statuses
+                )
+                clause_counts.append(cur_kb["num_clauses"])
+            else:
+                coord, st = forced[0]
+                self.submit_verdict(coord, st)
+                step_count += 1
+                _, cur_kb = self.logic_agent.encoder.build_kb(
+                    self.logic_agent.revealed_clues,
+                    self.logic_agent.proved_statuses
+                )
+                clause_counts.append(cur_kb["num_clauses"])
+
+        total_runtime = time.perf_counter() - start_time
+        dpll_stats = self.logic_agent.dpll.cumulative_stats
+
+        return {
+            "puzzle_id": self.puzzle_data.get("id", "unknown"),
+            "puzzle_name": self.puzzle_data.get("name", "unknown"),
+            "size": self.puzzle_data.get("size", self.board.size),
+            "heuristic": heuristic,
+            "mode": "wave" if wave_mode else "step",
+            "solved": self.is_game_won(),
+            "solved_count": sum(1 for c in self.board.cells.values() if c.is_revealed),
+            "total_cells": len(self.board.cells),
+            "primary_vars": self.logic_agent.encoder.num_primary_vars,
+            "aux_vars": 0,
+            "initial_clauses": clause_counts[0],
+            "final_clauses": clause_counts[-1],
+            "avg_clauses": round(sum(clause_counts) / len(clause_counts), 2),
+            "sat_calls": self.logic_agent.dpll.sat_calls,
+            "decisions": dpll_stats.decisions,
+            "propagations": dpll_stats.propagations,
+            "backtracks": dpll_stats.backtracks,
+            "dpll_runtime": round(dpll_stats.runtime, 4),
+            "total_runtime": round(total_runtime, 4),
+            "deduction_steps": step_count,
+            "reveal_waves": wave_count
+        }
 
     def get_highlight_cells(self, coord: str) -> list[str]:
         """Lấy danh sách các ô liên quan của một clue đã mở để highlight trên giao diện."""

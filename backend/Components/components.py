@@ -46,6 +46,8 @@ class ClueType(str, Enum):
     EXACTLY = "EXACTLY"
     AT_LEAST = "AT_LEAST"
     AT_MOST = "AT_MOST"
+    IMPLIES = "IMPLIES"      # Extension 1: If A is Criminal then B is Criminal (C_a -> C_b)
+    MAJORITY = "MAJORITY"    # Extension 2: Majority of cells in region are Criminal
 
 @dataclass
 class Clue:
