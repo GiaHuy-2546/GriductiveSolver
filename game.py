@@ -1,15 +1,17 @@
 """
-game.py - Định nghĩa logic game Griductive (Phần 4.1)
-=====================================================
-Chỉ chứa các định nghĩa cốt lõi của Phần 4.1:
-- Bàn cờ, tọa độ, ô cờ, nhân vật, clue và vùng (region).
+game.py - Game Engine (Phần 4.1) và Logic Agent (Phần 4.4) của Griductive
+=========================================================================
+- Bàn cờ, tọa độ, ô cờ, nhân vật, clue và vùng (region); nạp và kiểm tra puzzle.
 - Phân tách rõ 2 vai trò: GameEngine (giữ đáp án ẩn) & LogicAgent (chỉ nhận tri thức công khai).
-- Cơ chế xử lý phán đoán: ACCEPTED, NOT_PROVABLE, CONTRADICTED.
+- Cơ chế xử lý phán đoán: ACCEPTED, NOT_PROVABLE, CONTRADICTED, ALREADY_SOLVED.
 - Các điều khiển: Load, Restart, Hint, Auto Solve và Highlight clue.
+- Logic Agent: phân loại mọi ô úp, chỉ chọn verdict bị ép buộc, vòng suy diễn `run`
+  với StepTrace từng bước, StopReason (SOLVED / STUCK / CONTRADICTION) và RunResult.
 """
 
 import time
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import Callable, Optional
 import solver
 from backend.Components.board import Board
 from backend.Components.components import (
@@ -18,10 +20,52 @@ from backend.Components.components import (
     Classification,
     Clue,
     ClueType,
+    ClueValidationError,
     Status,
+    StopReason,
     VerdictResult,
 )
 from backend.cnf_encoder import CNFEncoder
+
+
+@dataclass
+class StepTrace:
+    """Một bước suy diễn của Logic Agent (Mục 4.4): clue dùng, câu hỏi SAT, kết luận, clue mới."""
+    step: int
+    wave: int
+    coord: str
+    conclusion: Status
+    clues_used: list[dict]          # tập clue tối thiểu đủ để suy ra kết luận: {"id", "description"}
+    queries: list[dict]             # [{"query": "KB ∧ ¬C_B2", "result": "UNSAT"}, ...]
+    kb_clauses: int
+    new_clue: Optional[dict] = None  # clue mở ra sau khi lật thẻ: {"id", "description"}
+
+    def to_dict(self) -> dict:
+        return {
+            "step": self.step,
+            "wave": self.wave,
+            "coord": self.coord,
+            "conclusion": self.conclusion.value,
+            "clues_used": self.clues_used,
+            "queries": self.queries,
+            "kb_clauses": self.kb_clauses,
+            "new_clue": self.new_clue,
+        }
+
+
+@dataclass
+class RunResult:
+    """Kết quả một lần chạy vòng suy diễn của Logic Agent."""
+    steps: list[StepTrace] = field(default_factory=list)
+    stop_reason: StopReason = StopReason.STUCK
+    final_classification: dict[str, Classification] = field(default_factory=dict)
+    waves: int = 0
+    clause_counts: list[int] = field(default_factory=list)  # số mệnh đề KB: ban đầu + sau mỗi đợt/bước
+    messages: list[str] = field(default_factory=list)
+
+
+# reveal_fn(coord, status) -> (VerdictResult, message, clue mở ra hoặc None). Do Game Engine cung cấp.
+RevealFn = Callable[[str, Status], tuple[VerdictResult, str, Optional[Clue]]]
 
 
 class LogicAgent:
@@ -36,10 +80,19 @@ class LogicAgent:
         self.revealed_clues: list[Clue] = []
         self.encoder = CNFEncoder(all_coords)
         self.dpll = solver.DPLLSolver(self.encoder, heuristic=heuristic)
+        # cờ SAT (KB∧¬C, KB∧C) của lần classify_all gần nhất, theo coord - dùng cho trace
+        self.last_flags: dict[str, tuple[bool, bool]] = {}
 
     def add_revealed_card(self, coord: str, status: Status, clue: Clue):
         self.proved_statuses[coord] = status
         self.revealed_clues.append(clue)
+
+    def hidden_coords(self) -> list[str]:
+        return [c for c in self.all_coords if c not in self.proved_statuses]
+
+    def kb_size(self) -> int:
+        _, info = self.encoder.build_kb(self.revealed_clues, self.proved_statuses)
+        return info["num_clauses"]
 
     def query_status(self, coord: str) -> Classification:
         """Kiểm tra xem ô coord có bị ép buộc là CRIMINAL hoặc INNOCENT hay không."""
@@ -50,33 +103,163 @@ class LogicAgent:
             self.proved_statuses,
             coord
         )
+        self.last_flags[coord] = self.dpll.last_sat_flags
         return classification
+
+    def classify_all(self) -> dict[str, Classification]:
+        """
+        Phân loại mọi ô úp: CRIMINAL / INNOCENT / UNKNOWN (hoặc INCONSISTENT nếu KB mâu thuẫn).
+        Nếu một ô báo INCONSISTENT thì KB vô nghiệm -> dừng sớm, mọi ô đều INCONSISTENT.
+        """
+        result: dict[str, Classification] = {}
+        hidden = self.hidden_coords()
+        self.last_flags = {}
+        for coord in hidden:
+            cls = self.query_status(coord)
+            if cls == Classification.INCONSISTENT:
+                return {c: Classification.INCONSISTENT for c in hidden}
+            result[coord] = cls
+        return result
+
+    @staticmethod
+    def _forced_from(classification: dict[str, Classification]) -> list[tuple[str, Status]]:
+        forced = []
+        for coord, cls in classification.items():
+            if cls == Classification.CRIMINAL:
+                forced.append((coord, Status.CRIMINAL))
+            elif cls == Classification.INNOCENT:
+                forced.append((coord, Status.INNOCENT))
+        return forced
 
     def find_forced_verdicts(self) -> list[tuple[str, Status]]:
         """Tìm các ô hiện đang bị ép buộc trạng thái theo thứ tự row-major."""
-        forced = []
-        for coord in self.all_coords:
-            if coord not in self.proved_statuses:
-                st = self.query_status(coord)
-                if st == Classification.CRIMINAL:
-                    forced.append((coord, Status.CRIMINAL))
-                elif st == Classification.INNOCENT:
-                    forced.append((coord, Status.INNOCENT))
-        return forced
+        return self._forced_from(self.classify_all())
 
-    def get_hint(self) -> Optional[tuple[str, Status, str]]:
-        """Gợi ý ô có thể chứng minh tiếp theo mà không nhìn trộm đáp án ẩn."""
+    def current_stop_reason(self) -> Optional[StopReason]:
+        """Lý do agent sẽ dừng nếu chạy ngay bây giờ: xong / kẹt / mâu thuẫn; None nếu còn nước đi."""
+        if not self.hidden_coords():
+            return StopReason.SOLVED
+        cls = self.classify_all()
+        if any(v == Classification.INCONSISTENT for v in cls.values()):
+            return StopReason.CONTRADICTION
+        return None if self._forced_from(cls) else StopReason.STUCK
+
+    def explain(self, coord: str, status: Status) -> list[Clue]:
+        """
+        Tập clue (đã lật) TỐI THIỂU đủ để suy ra coord == status (deletion-based).
+        Giữ nguyên các proved statuses trong KB. Dùng dpll_solve trực tiếp nên
+        không cộng vào sat_calls của thực nghiệm.
+        """
+        var = self.encoder.coord_to_var[coord]
+        negated = [-var] if status == Status.CRIMINAL else [var]
+        num_vars = self.encoder.num_primary_vars
+        heuristic = self.dpll.heuristic
+
+        def entails(clues: list[Clue]) -> bool:
+            kb, _ = self.encoder.build_kb(clues, self.proved_statuses)
+            sat, _, _ = solver.dpll_solve(kb + [negated], num_vars, heuristic=heuristic)
+            return not sat
+
+        support = list(self.revealed_clues)
+        for clue in list(support):
+            trial = [c for c in support if c is not clue]
+            if entails(trial):
+                support = trial
+        return support
+
+    @staticmethod
+    def _clue_dict(clue: Clue) -> dict:
+        return {"id": clue.id, "description": clue.description}
+
+    def get_hint_detail(self) -> Optional[dict]:
+        """Gợi ý ô tiếp theo kèm đúng tập clue đã giúp suy ra (không nhìn trộm đáp án ẩn)."""
         forced = self.find_forced_verdicts()
         if not forced:
             return None
         coord, st = forced[0]
-        # Tìm clue liên quan giải thích cho ô này
-        reason = "Dựa trên các clue và trạng thái đã mở trên bàn cờ."
-        for clue in self.revealed_clues:
-            if coord in clue.referenced_cells:
-                reason = clue.description
+        support = self.explain(coord, st)
+        cells: list[str] = []
+        for clue in support:
+            for rc in clue.referenced_cells:
+                if rc not in cells:
+                    cells.append(rc)
+        if support:
+            reason = " + ".join(c.description for c in support)
+        else:
+            reason = "Suy ra trực tiếp từ các trạng thái đã mở trên bàn cờ."
+        return {
+            "coord": coord,
+            "status": st,
+            "reason": reason,
+            "clue_ids": [c.id for c in support],
+            "highlight_cells": cells,
+        }
+
+    def get_hint(self) -> Optional[tuple[str, Status, str]]:
+        """Gợi ý ô có thể chứng minh tiếp theo mà không nhìn trộm đáp án ẩn."""
+        detail = self.get_hint_detail()
+        if not detail:
+            return None
+        return detail["coord"], detail["status"], detail["reason"]
+
+    def run(self, reveal_fn: RevealFn, wave_mode: bool = False) -> RunResult:
+        """
+        Vòng suy diễn của agent (Mục 4.4): phân loại mọi ô úp, lấy ô bị ép buộc, nhờ Game Engine
+        lật thẻ (reveal_fn), ghi trace từng bước, lặp đến khi xong / kẹt / mâu thuẫn.
+        - step mode: mỗi vòng xử lý 1 ô đầu tiên (row-major).
+        - wave mode: mỗi vòng xử lý tất cả ô đang bị ép buộc.
+        """
+        result = RunResult()
+        result.clause_counts.append(self.kb_size())
+        step_no = 0
+
+        while True:
+            if not self.hidden_coords():
+                result.stop_reason = StopReason.SOLVED
+                result.final_classification = {}
                 break
-        return coord, st, reason
+            classification = self.classify_all()
+            result.final_classification = classification
+            if any(v == Classification.INCONSISTENT for v in classification.values()):
+                result.stop_reason = StopReason.CONTRADICTION
+                break
+            forced = self._forced_from(classification)
+            if not forced:
+                result.stop_reason = StopReason.STUCK
+                break
+
+            result.waves += 1
+            flags = dict(self.last_flags)
+            batch = forced if wave_mode else forced[:1]
+            for coord, status in batch:
+                support = self.explain(coord, status)
+                kb_before = self.kb_size()
+                verdict, msg, new_clue = reveal_fn(coord, status)
+                result.messages.append(msg)
+                if verdict != VerdictResult.ACCEPTED:
+                    result.stop_reason = StopReason.CONTRADICTION
+                    return result
+                step_no += 1
+                sat_f, sat_t = flags.get(coord, (True, True))
+                result.steps.append(StepTrace(
+                    step=step_no,
+                    wave=result.waves,
+                    coord=coord,
+                    conclusion=status,
+                    clues_used=[self._clue_dict(c) for c in support],
+                    queries=[
+                        {"query": f"KB ∧ ¬C_{coord}", "result": "SAT" if sat_f else "UNSAT"},
+                        {"query": f"KB ∧ C_{coord}", "result": "SAT" if sat_t else "UNSAT"},
+                    ],
+                    kb_clauses=kb_before,
+                    new_clue=self._clue_dict(new_clue) if new_clue else None,
+                ))
+                if not wave_mode:
+                    result.clause_counts.append(self.kb_size())
+            if wave_mode:
+                result.clause_counts.append(self.kb_size())
+
+        return result
 
 
 class GameEngine:
@@ -100,10 +283,14 @@ class GameEngine:
         for item in puzzle_data["cells"]:
             self.board.name_to_coord[item["character"]["name"]] = item["coord"]
 
+        validator = CNFEncoder(self.board.get_all_coords())
         for item in puzzle_data["cells"]:
             coord = item["coord"]
             c_info = item["clue"]
-            ref_cells = self.board.resolve_region(c_info.get("region"))
+            try:
+                ref_cells = self.board.resolve_region(c_info.get("region"))
+            except ClueValidationError as exc:
+                raise ClueValidationError(f"[{c_info.get('id', 'C_' + coord)}] at {coord}: {exc}") from exc
             clue = Clue(
                 id=c_info.get("id", f"C_{coord}"),
                 clue_type=ClueType(c_info["type"]),
@@ -112,6 +299,10 @@ class GameEngine:
                 region_spec=c_info.get("region"),
                 referenced_cells=ref_cells
             )
+            try:
+                validator.validate_clue(clue)
+            except ClueValidationError as exc:
+                raise ClueValidationError(f"at {coord}: {exc}") from exc
             is_rev = item.get("initially_revealed", False)
             h_stat = Status(item["status"])
             self.board.cells[coord] = Cell(
@@ -167,25 +358,30 @@ class GameEngine:
         return VerdictResult.ACCEPTED, f"Chính xác! {cell.get_name()} ({coord}) là {guessed_status.value}. Clue mở ra: \"{cell.clue.description}\""
 
     def get_hint(self) -> Optional[dict]:
-        """Gợi ý nước đi kế tiếp (không nhìn trộm lời giải)."""
-        hint = self.logic_agent.get_hint()
+        """Gợi ý nước đi kế tiếp kèm đúng clue giúp suy ra (không nhìn trộm lời giải)."""
+        hint = self.logic_agent.get_hint_detail()
         if not hint:
             return None
-        coord, st, reason = hint
-        cell = self.board.cells[coord]
-        return {"coord": coord, "name": cell.get_name(), "status": st, "reason": reason}
+        cell = self.board.cells[hint["coord"]]
+        return {"name": cell.get_name(), **hint}
+
+    def stop_reason(self) -> Optional[StopReason]:
+        """Lý do agent dừng nếu chạy lúc này: SOLVED / STUCK / CONTRADICTION; None nếu còn nước đi."""
+        return self.logic_agent.current_stop_reason()
+
+    def _reveal(self, coord: str, status: Status):
+        """reveal_fn đưa cho Logic Agent: lật thẻ qua submit_verdict, trả thêm clue mới mở ra."""
+        res, msg = self.submit_verdict(coord, status)
+        new_clue = self.board.cells[coord].clue if res == VerdictResult.ACCEPTED else None
+        return res, msg, new_clue
+
+    def auto_solve_with_trace(self, wave_mode: bool = False) -> RunResult:
+        """Chạy vòng suy diễn của Logic Agent đến khi xong / kẹt / mâu thuẫn, kèm trace từng bước."""
+        return self.logic_agent.run(self._reveal, wave_mode=wave_mode)
 
     def auto_solve(self) -> list[str]:
         """Tự động giải toàn bộ bảng theo luồng suy luận logic."""
-        steps = []
-        while not self.is_game_won():
-            forced = self.logic_agent.find_forced_verdicts()
-            if not forced:
-                break
-            coord, st = forced[0]
-            res, msg = self.submit_verdict(coord, st)
-            steps.append(msg)
-        return steps
+        return self.auto_solve_with_trace().messages
 
     def is_game_won(self) -> bool:
         """Kiểm tra toàn bộ ô đã được lật mở hay chưa."""
@@ -204,38 +400,11 @@ class GameEngine:
         self.load_puzzle(self.puzzle_data, heuristic=heuristic)
         start_time = time.perf_counter()
 
-        _, init_kb_info = self.logic_agent.encoder.build_kb(
-            self.logic_agent.revealed_clues,
-            self.logic_agent.proved_statuses
-        )
-        clause_counts = [init_kb_info["num_clauses"]]
 
-        step_count = 0
-        wave_count = 0
-
-        while not self.is_game_won():
-            forced = self.logic_agent.find_forced_verdicts()
-            if not forced:
-                break
-            wave_count += 1
-            if wave_mode:
-                for coord, st in forced:
-                    self.submit_verdict(coord, st)
-                    step_count += 1
-                _, cur_kb = self.logic_agent.encoder.build_kb(
-                    self.logic_agent.revealed_clues,
-                    self.logic_agent.proved_statuses
-                )
-                clause_counts.append(cur_kb["num_clauses"])
-            else:
-                coord, st = forced[0]
-                self.submit_verdict(coord, st)
-                step_count += 1
-                _, cur_kb = self.logic_agent.encoder.build_kb(
-                    self.logic_agent.revealed_clues,
-                    self.logic_agent.proved_statuses
-                )
-                clause_counts.append(cur_kb["num_clauses"])
+        run = self.logic_agent.run(self._reveal, wave_mode=wave_mode)
+        step_count = len(run.steps)
+        wave_count = run.waves
+        clause_counts = run.clause_counts
 
         total_runtime = time.perf_counter() - start_time
         dpll_stats = self.logic_agent.dpll.cumulative_stats
@@ -261,7 +430,8 @@ class GameEngine:
             "dpll_runtime": round(dpll_stats.runtime, 4),
             "total_runtime": round(total_runtime, 4),
             "deduction_steps": step_count,
-            "reveal_waves": wave_count
+            "reveal_waves": wave_count,
+            "stop_reason": run.stop_reason.value
         }
 
     def get_highlight_cells(self, coord: str) -> list[str]:

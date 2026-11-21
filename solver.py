@@ -1,10 +1,11 @@
 """
-solver.py - Các hàm giả lập và khung làm việc cho Phần 4.2 và Phần 4.3
-======================================================================
-File này chứa khung định nghĩa và đánh dấu các vị trí TODO cần cài đặt:
-- Phần 4.2: Tự động biểu diễn logic và mã hóa CNF
-- Phần 4.3: DPLL SAT Solver
-Kèm theo một hàm mock đơn giản để test gameplay 4.1 khi chưa làm 4.2 & 4.3.
+solver.py - Cầu nối CNF, bộ giải DPLL và suy diễn hệ quả (Phần 4.2, 4.3, 4.4)
+============================================================================
+- Phần 4.2: các hàm tiện ích mã hóa CNF (bọc CNFEncoder): create_variable_map, clue_to_cnf, build_kb.
+- Phần 4.3: DPLL SAT solver (unit propagation, phát hiện xung đột, chọn biến tất định,
+  đệ quy + quay lui) kèm SolverStats (decisions, propagations, backtracks, runtime).
+- Phần 4.4: kiểm tra hệ quả logic (KB |= C_i / KB |= ~C_i) để phân loại ô thành
+  CRIMINAL / INNOCENT / UNKNOWN / INCONSISTENT, và lớp DPLLSolver dùng bởi Logic Agent.
 """
 
 
@@ -262,10 +263,10 @@ def dpll_solve(
     heuristic: str = "min_var"
 ) -> tuple[bool, Optional[dict[int, bool]], SolverStats]:
     """
-    TODO [4.3]: Cài đặt thuật toán DPLL đầy đủ gồm:
+    Thuật toán DPLL (Mục 4.3) gồm:
     1. Unit propagation (lan truyền mệnh đề đơn)
     2. Conflict detection (phát hiện xung đột)
-    3. Deterministic variable selection (chọn biến tất định)
+    3. Deterministic variable selection (chọn biến tất định: min_var hoặc moms)
     4. Recursive branching & backtracking (nhánh đệ quy và quay lui)
     5. Trả về SAT (kèm complete assignment) hoặc UNSAT
     6. Ghi nhận: decisions, propagations, backtracks, runtime
@@ -354,18 +355,18 @@ def check_entailment(
     return Classification.UNKNOWN
 
 
-def check_coord_entailment(
+def check_coord_entailment_detailed(
     encoder: CNFEncoder,
     revealed_clues: list[Clue],
     proved_statuses: dict[str, Status],
     target_coord: str,
     heuristic: str = "min_var"
-) -> tuple[Classification, SolverStats]:
+) -> tuple[Classification, SolverStats, bool, bool]:
     """
-    Hàm tích hợp trực tiếp Phần 4.2 (CNFEncoder) và Phần 4.3 (DPLL):
-    - Xây dựng KB_t từ revealed_clues và proved_statuses bằng CNFEncoder.build_kb().
-    - Ánh xạ target_coord sang biến mệnh đề C_i qua encoder.coord_to_var.
-    - Kiểm tra entailment bằng 2 truy vấn DPLL và tổng hợp SolverStats.
+    Như check_coord_entailment nhưng trả thêm 2 cờ SAT để Logic Agent ghi trace (Mục 4.4):
+    (classification, stats, sat_when_false, sat_when_true)
+    - sat_when_false: KB & ~C_i có SAT không.
+    - sat_when_true:  KB & C_i có SAT không.
     """
     kb_clauses, kb_info = encoder.build_kb(revealed_clues, proved_statuses)
     num_vars = kb_info["num_primary_vars"] + kb_info.get("num_aux_vars", 0)
@@ -384,12 +385,33 @@ def check_coord_entailment(
     total_stats.merge(stats_true)
 
     if not sat_when_false and not sat_when_true:
-        return Classification.INCONSISTENT, total_stats
-    if not sat_when_false:
-        return Classification.CRIMINAL, total_stats
-    if not sat_when_true:
-        return Classification.INNOCENT, total_stats
-    return Classification.UNKNOWN, total_stats
+        cls = Classification.INCONSISTENT
+    elif not sat_when_false:
+        cls = Classification.CRIMINAL
+    elif not sat_when_true:
+        cls = Classification.INNOCENT
+    else:
+        cls = Classification.UNKNOWN
+    return cls, total_stats, sat_when_false, sat_when_true
+
+
+def check_coord_entailment(
+    encoder: CNFEncoder,
+    revealed_clues: list[Clue],
+    proved_statuses: dict[str, Status],
+    target_coord: str,
+    heuristic: str = "min_var"
+) -> tuple[Classification, SolverStats]:
+    """
+    Hàm tích hợp trực tiếp Phần 4.2 (CNFEncoder) và Phần 4.3 (DPLL):
+    - Xây dựng KB_t từ revealed_clues và proved_statuses bằng CNFEncoder.build_kb().
+    - Ánh xạ target_coord sang biến mệnh đề C_i qua encoder.coord_to_var.
+    - Kiểm tra entailment bằng 2 truy vấn DPLL và tổng hợp SolverStats.
+    """
+    cls, stats, _, _ = check_coord_entailment_detailed(
+        encoder, revealed_clues, proved_statuses, target_coord, heuristic
+    )
+    return cls, stats
 
 
 class DPLLSolver:
@@ -402,6 +424,8 @@ class DPLLSolver:
         self.heuristic = heuristic
         self.cumulative_stats = SolverStats()
         self.sat_calls: int = 0
+        # (KB & ~C sat?, KB & C sat?) của lần classify_coord gần nhất - dùng cho trace của Logic Agent
+        self.last_sat_flags: tuple[bool, bool] = (True, True)
 
     def reset_stats(self) -> None:
         """Đặt lại bộ đếm thống kê tích lũy."""
@@ -449,13 +473,14 @@ class DPLLSolver:
         """
         if self.encoder is None:
             raise ValueError("Cần truyền CNFEncoder vào DPLLSolver để phân loại tọa độ.")
-        classification, step_stats = check_coord_entailment(
+        classification, step_stats, sat_f, sat_t = check_coord_entailment_detailed(
             self.encoder,
             revealed_clues,
             proved_statuses,
             target_coord,
             heuristic=self.heuristic
         )
+        self.last_sat_flags = (sat_f, sat_t)
         self.sat_calls += 2
         self.cumulative_stats.merge(step_stats)
         return classification, step_stats

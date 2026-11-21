@@ -1,17 +1,27 @@
 """
-main.py - Chạy thử nghiệm và kiểm tra Phần 4.1
-==============================================
-Kiểm tra các yêu cầu của Phần 4.1:
-1. Trạng thái bàn cờ ban đầu.
-2. Tính năng Gợi ý (Hint).
-3. Từ chối khi phán đoán chưa được chứng minh (NOT_PROVABLE).
-4. Từ chối khi phán đoán mâu thuẫn (CONTRADICTED).
-5. Chấp nhận khi phán đoán đúng (ACCEPTED) -> Lật bài & mở clue.
-6. Lấy danh sách ô để highlight theo clue đã mở.
-7. Tự động giải toàn bộ bảng (Auto Solve).
+main.py - Demo dòng lệnh của Griductive Solver (Phần 4.1 - 4.4)
+==============================================================
+Cách chạy:
+    python main.py [level_id | sample] [--wave] [--heuristic min_var|moms]
+Ví dụ:
+    python main.py                      # level_1_3x3
+    python main.py level_3_5x5 --wave   # giải theo từng đợt lật bài
+
+Các bước demo:
+1. Trạng thái bàn cờ ban đầu và kiểm tra tính duy nhất của đáp án.
+2. Phân loại mọi ô úp (CRIMINAL / INNOCENT / UNKNOWN) và Hint kèm clue liên quan.
+3. Từ chối NOT_PROVABLE và CONTRADICTED (không lật thẻ).
+4. Logic Agent tự giải: in trace từng bước (clue dùng, truy vấn SAT, verdict, clue mới).
+5. Lý do dừng và các chỉ số (biến, mệnh đề, số lần gọi SAT, decisions, propagations, backtracks).
 """
 
-from game import GameEngine, Status, get_sample_3x3_puzzle
+import argparse
+import sys
+
+import puzzles
+from backend.Components.components import Classification, Status
+from game import GameEngine, get_sample_3x3_puzzle
+from level_check import count_solutions
 
 
 def print_board(engine: GameEngine):
@@ -31,9 +41,90 @@ def print_board(engine: GameEngine):
     print("Trạng thái:", "ĐÃ HOÀN THÀNH!" if engine.is_game_won() else "Đang chơi")
 
 
-def main():
-    pass
+def load_puzzle_data(level_id: str) -> dict:
+    if level_id == "sample":
+        return get_sample_3x3_puzzle()
+    for lvl in puzzles.ALL_LEVELS:
+        if lvl["id"] == level_id:
+            return lvl
+    raise SystemExit(f"Không có level '{level_id}'. Dùng: sample, " + ", ".join(l["id"] for l in puzzles.ALL_LEVELS))
+
+
+def opposite(status: Status) -> Status:
+    return Status.INNOCENT if status == Status.CRIMINAL else Status.CRIMINAL
+
+
+def main(argv=None):
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Griductive Solver - demo dòng lệnh")
+    parser.add_argument("level", nargs="?", default="level_1_3x3")
+    parser.add_argument("--wave", action="store_true", help="Lật tất cả ô bị ép buộc trong mỗi đợt")
+    parser.add_argument("--heuristic", choices=["min_var", "moms"], default="min_var")
+    args = parser.parse_args(argv)
+
+    puzzle = load_puzzle_data(args.level)
+    engine = GameEngine(puzzle, heuristic=args.heuristic)
+    agent = engine.logic_agent
+    name = puzzle.get("name", args.level)
+
+    print(f"=== {name} ({engine.board.size}x{engine.board.size}) | heuristic={args.heuristic} | "
+          f"mode={'wave' if args.wave else 'step'} ===")
+    print_board(engine)
+
+    count, _ = count_solutions(puzzle, limit=2)
+    print(f"\n[Uniqueness] Số đáp án thỏa toàn bộ clue + thẻ mở sẵn: {'2+' if count >= 2 else count} "
+          f"-> {'DUY NHẤT' if count == 1 else 'KHÔNG hợp lệ'}")
+
+    classification = agent.classify_all()
+    print("\n[Phân loại ô úp từ tri thức công khai]")
+    print("  " + ", ".join(f"{c}={v.value}" for c, v in classification.items()))
+
+    hint = engine.get_hint()
+    if hint:
+        print(f"\n[Hint] {hint['name']} ({hint['coord']}) là {hint['status'].value}")
+        print(f"       Clue giúp suy ra: {hint['clue_ids']} -> {hint['reason']}")
+        print(f"       Ô được highlight: {hint['highlight_cells']}")
+    else:
+        print("\n[Hint] Không còn ô nào chứng minh được.")
+
+    unknown = next((c for c, v in classification.items() if v == Classification.UNKNOWN), None)
+    if unknown:
+        res, msg = engine.submit_verdict(unknown, Status.CRIMINAL)
+        print(f"\n[Thử đoán {unknown}] {res.value}: {msg}")
+    forced = next(((c, v) for c, v in classification.items()
+                   if v in (Classification.CRIMINAL, Classification.INNOCENT)), None)
+    if forced:
+        coord, cls = forced
+        res, msg = engine.submit_verdict(coord, opposite(Status(cls.value)))
+        print(f"[Thử phán ngược {coord}] {res.value}: {msg}")
+
+    print("\n[Trace suy diễn của Logic Agent]")
+    run = engine.auto_solve_with_trace(wave_mode=args.wave)
+    for t in run.steps:
+        print(f"  Bước {t.step} (đợt {t.wave}) | {t.coord} -> {t.conclusion.value} | KB={t.kb_clauses} mệnh đề")
+        print(f"    clue dùng : {[c['id'] for c in t.clues_used]}")
+        print("    truy vấn  : " + "; ".join(f"{q['query']} = {q['result']}" for q in t.queries))
+        if t.new_clue:
+            print(f"    clue mới  : {t.new_clue['id']} - {t.new_clue['description']}")
+    print(f"\n[Lý do dừng] {run.stop_reason.value}")
+    if run.stop_reason.value != "SOLVED":
+        unresolved = {c: v.value for c, v in run.final_classification.items()}
+        print(f"  Các ô còn lại: {unresolved}")
+    print_board(engine)
+
+    metrics = GameEngine(puzzle, heuristic=args.heuristic).solve_with_metrics(
+        heuristic=args.heuristic, wave_mode=args.wave)
+    print("\n[Chỉ số]")
+    print(f"  biến chính/phụ        : {metrics['primary_vars']}/{metrics['aux_vars']}")
+    print(f"  mệnh đề CNF           : đầu {metrics['initial_clauses']}, cuối {metrics['final_clauses']}, "
+          f"TB {metrics['avg_clauses']}")
+    print(f"  số lần gọi SAT        : {metrics['sat_calls']}")
+    print(f"  decisions/propagations/backtracks: {metrics['decisions']}/{metrics['propagations']}/{metrics['backtracks']}")
+    print(f"  bước suy diễn/đợt lật : {metrics['deduction_steps']}/{metrics['reveal_waves']}")
+    print(f"  thời gian chạy        : {metrics['total_runtime']}s")
+    return 0 if run.stop_reason.value == "SOLVED" else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

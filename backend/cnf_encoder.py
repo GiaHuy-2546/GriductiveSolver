@@ -1,6 +1,6 @@
 from __future__ import annotations
 import itertools
-from backend.Components.components import Clue, Status, ClueType
+from backend.Components.components import Clue, ClueType, ClueValidationError, Status
 
 
 class CNFEncoder:
@@ -128,10 +128,55 @@ class CNFEncoder:
         return (self.encode_at_least(region_coords, k, is_criminal) +
                 self.encode_at_most(region_coords, k, is_criminal))
 
+    def validate_clue(self, clue: Clue) -> None:
+        """
+        Validates clue parameters and referenced cells (Section 4.2).
+        Raises ClueValidationError("[<clue id>] <reason>") on the first problem found.
+        """
+        def fail(reason: str):
+            raise ClueValidationError(f"[{clue.id}] {reason}")
+
+        try:
+            ctype = ClueType(str(getattr(clue.clue_type, "value", clue.clue_type)).upper())
+        except ValueError:
+            fail(f"unsupported clue type: {clue.clue_type!r}")
+
+        cells = clue.referenced_cells
+        params = clue.params or {}
+        if not cells:
+            fail("clue references no cells")
+        if len(set(cells)) != len(cells):
+            fail(f"duplicate cells in region: {cells}")
+        unknown = [c for c in cells if c not in self.coord_to_var]
+        if unknown:
+            fail(f"unknown cells: {unknown}")
+
+        if "status" in params and params["status"] not in (Status.CRIMINAL, Status.INNOCENT):
+            fail(f"invalid status {params['status']!r} (expected CRIMINAL or INNOCENT)")
+
+        if ctype == ClueType.FACT:
+            if len(cells) != 1:
+                fail(f"FACT needs exactly 1 cell, got {len(cells)}")
+            if "status" not in params:
+                fail("FACT requires a 'status' parameter")
+        elif ctype in (ClueType.SAME, ClueType.DIFFERENT, ClueType.IMPLIES):
+            if len(cells) != 2:
+                fail(f"{ctype.value} needs exactly 2 cells, got {len(cells)}")
+        elif ctype in (ClueType.EXACTLY, ClueType.AT_LEAST, ClueType.AT_MOST):
+            k = params.get("k")
+            if not isinstance(k, int) or isinstance(k, bool):
+                fail(f"{ctype.value} requires an integer 'k', got {k!r}")
+            if not 0 <= k <= len(cells):
+                fail(f"k={k} out of range 0..{len(cells)}")
+        elif ctype == ClueType.MAJORITY and "k" in params:
+            fail("MAJORITY derives k from the region; do not pass 'k'")
+
     def encode_clue(self, clue: Clue) -> list[list[int]]:
         """
         Dispatches a Clue object to its corresponding CNF encoder method.
+        Validates the clue first (raises ClueValidationError).
         """
+        self.validate_clue(clue)
         ctype = clue.clue_type.upper()
         cells = clue.referenced_cells
         params = clue.params
