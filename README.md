@@ -76,12 +76,15 @@ GriductiveSolver/
 │   │   ├── styles/           # Design tokens, màu sắc light/dark
 │   │   └── App.tsx           # Luồng ứng dụng chính
 │   └── vercel.json           # Cấu hình rewrite cho Vercel SPA
-├── game.py                   # Định nghĩa GameEngine & LogicAgent (Phần 4.1)
-├── solver.py                 # Thuật toán giải SAT DPLL & heuristic chọn biến
+├── game.py                   # GameEngine (Phần 4.1) & LogicAgent: phân loại, trace, lý do dừng (Phần 4.4)
+├── solver.py                 # Thuật toán giải SAT DPLL, heuristic chọn biến & suy diễn hệ quả
+├── level_check.py            # Kiểm tra màn chơi: hợp lệ, đáp án duy nhất, giải được không đoán mò
+├── tests/                    # pytest: encoder, DPLL, Logic Agent, kiểm tra tham số clue
 ├── puzzles.py                # Thư viện câu đố đa cấp độ (3x3, 4x4, 5x5) đã kiểm chứng
 ├── server.py                 # FastAPI Web Server REST API
-├── main.py                   # Script chạy thử nghiệm console
+├── main.py                   # Demo dòng lệnh: trace suy diễn, lý do dừng, chỉ số
 ├── requirements.txt          # Thư viện Python phụ thuộc
+├── requirements-dev.txt      # Thư viện chạy test (pytest)
 ├── DEPLOYMENT.md             # Hướng dẫn chi tiết triển khai Render & Vercel
 └── README.md                 # Tài liệu giới thiệu dự án
 ```
@@ -110,6 +113,31 @@ npm install
 npm run dev
 ```
 > Mở trình duyệt tại: `http://localhost:5173` để trải nghiệm trò chơi!
+
+---
+
+## 🧠 Logic Agent, kiểm tra màn chơi & test (Phần 4.2 – 4.4)
+
+```bash
+# Demo dòng lệnh: uniqueness, phân loại ô, hint, trace từng bước, lý do dừng, chỉ số
+python main.py                        # level_1_3x3
+python main.py level_3_5x5 --wave --heuristic moms
+
+# Kiểm tra màn chơi (mã thoát 1 nếu có màn không đạt); --bench thêm puzzle benchmark
+python level_check.py --bench
+
+# Test
+pip install -r requirements-dev.txt
+python -m pytest tests -q
+```
+
+- **Mã hóa CNF:** `CNFEncoder.validate_clue` và `Board.resolve_region` kiểm tra tham số (`k`, status, số ô) và vùng
+  tham chiếu, ném `ClueValidationError` kèm id clue; puzzle lỗi bị từ chối ngay khi nạp.
+- **Logic Agent:** `LogicAgent.classify_all()` phân loại mọi ô úp (CRIMINAL / INNOCENT / UNKNOWN), `run()` chỉ chọn verdict
+  bị ép buộc, ghi `StepTrace` (clue dùng, 2 truy vấn SAT, verdict, clue mới) và trả `StopReason`:
+  `SOLVED` / `STUCK` / `CONTRADICTION`. Hint chỉ ra đúng tập clue tối thiểu giúp suy ra ô đó.
+- **API bổ sung:** `/api/auto-solve` trả thêm `trace`, `stop_reason`; `/api/hint` trả thêm `clue_ids`,
+  `highlight_cells`; `GET /api/classify` trả phân loại mọi ô úp.
 
 ---
 
