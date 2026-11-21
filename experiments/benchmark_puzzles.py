@@ -117,7 +117,7 @@ def get_p3x3_04():
             {"coord": "B3", "character": {"name": "Huy", "profession": "Astronaut"}, "status": "CRIMINAL", "initially_revealed": False,
              "clue": {"id": "C_B3", "type": "FACT", "params": {"status": Status.CRIMINAL}, "region": ("cells", ["B3"]), "description": "Huy là Criminal."}},
             {"coord": "C3", "character": {"name": "Im", "profession": "Guard"}, "status": "CRIMINAL", "initially_revealed": False,
-             "clue": {"id": "C_C3", "type": "DIFFERENT", "params": {}, "region": ("cells", ["C3", "B3"]), "description": "Im và Huy khác trạng thái nhau."}}
+             "clue": {"id": "C_C3", "type": "SAME", "params": {}, "region": ("cells", ["C3", "B3"]), "description": "Im và Huy cùng trạng thái."}}
         ]
     }
 

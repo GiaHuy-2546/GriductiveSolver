@@ -15,6 +15,7 @@ import uuid
 import os
 
 from game import GameEngine, Status
+from backend.Components.components import StopReason
 import puzzles
 
 app = FastAPI(
@@ -249,7 +250,8 @@ def get_hint(session: GameSession = Depends(get_or_create_session)):
         return {
             "session_id": session.session_id,
             "has_hint": False,
-            "message": "No further verdicts can be proved with current clues."
+            "message": "No further verdicts can be proved with current clues.",
+            "stop_reason": (session.engine.stop_reason() or StopReason.STUCK).value
         }
     
     return {
@@ -258,22 +260,40 @@ def get_hint(session: GameSession = Depends(get_or_create_session)):
         "coord": hint["coord"],
         "name": hint["name"],
         "status": hint["status"].value if hasattr(hint["status"], "value") else str(hint["status"]),
-        "reason": hint["reason"]
+        "reason": hint["reason"],
+        "clue_ids": hint["clue_ids"],
+        "highlight_cells": hint["highlight_cells"]
     }
 
 
 @app.post("/api/auto-solve")
 def auto_solve(session: GameSession = Depends(get_or_create_session)):
     """Runs the deduction loop on the player's private session until all provable moves are executed."""
-    steps = session.engine.auto_solve()
+    run = session.engine.auto_solve_with_trace()
+    steps = run.messages
     session.touch()
 
     return {
         "session_id": session.session_id,
         "steps_count": len(steps),
         "steps": steps,
+        "trace": [t.to_dict() for t in run.steps],
+        "stop_reason": run.stop_reason.value,
         "is_won": session.engine.is_game_won(),
         "state": serialize_public_state(session)
+    }
+
+
+@app.get("/api/classify")
+def classify(session: GameSession = Depends(get_or_create_session)):
+    """Classifies every hidden cell from public knowledge only: CRIMINAL / INNOCENT / UNKNOWN."""
+    session.touch()
+    classification = session.engine.logic_agent.classify_all()
+    reason = session.engine.stop_reason()
+    return {
+        "session_id": session.session_id,
+        "classification": {c: v.value for c, v in classification.items()},
+        "stop_reason": reason.value if reason else None
     }
 
 

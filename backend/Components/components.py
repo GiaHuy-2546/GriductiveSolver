@@ -38,6 +38,22 @@ class VerdictResult(str, Enum):
     ALREADY_SOLVED = "ALREADY_SOLVED"
 
 
+class ClueValidationError(ValueError):
+    """Raised when a clue's parameters or referenced region are invalid (Section 4.2)."""
+
+
+class StopReason(str, Enum):
+    """
+    Why the Logic Agent stopped its deduction loop (Section 4.4).
+    - SOLVED: every cell has been revealed.
+    - STUCK: KB is consistent but no hidden cell is forced (remaining cells are UNKNOWN).
+    - CONTRADICTION: KB is UNSAT, or the engine rejected a verdict the agent proved.
+    """
+    SOLVED = "SOLVED"
+    STUCK = "STUCK"
+    CONTRADICTION = "CONTRADICTION"
+
+
 class ClueType(str, Enum):
     """Type of clue"""
     FACT = "FACT"
