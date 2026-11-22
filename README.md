@@ -11,7 +11,8 @@ Dự án được xây dựng theo yêu cầu Đồ án 2 môn **Cơ sở Trí t
 1. **Bàn cờ $N \times N$:** Trò chơi hỗ trợ các kích thước:
    - **Màn 1: Tân binh (3x3 - 9 cư dân):** Làm quen với mạng lưới manh mối cơ bản.
    - **Màn 2: Thám tử tập sự (4x4 - 16 nghi phạm):** Mạng lưới ràng buộc phức tạp hơn.
-   - **Màn 3: Bậc thầy phá án (5x5 - 25 nghi phạm):** Thách thức năng lực suy luận đỉnh cao bao trùm cả thành phố.
+   - **Màn 3: Đại án thành phố (5x5 - 25 nghi phạm):** Bàn lớn nhất, bao trùm cả thành phố.
+   - Có 30 màn: 9 màn Basic/Easy ban đầu (id 1-9) và 21 màn **kiểu game gốc** (id 10-30, sinh bởi `tools/levelgen`, đóng gói trong `levels_new.py`): 3x3, 4x4, 5x5 × 4 bậc: Easy (id 10-12), Medium (13-18), Hard (19-24, giống thứ Sáu/Bảy của game gốc), Nightmare (25-30, giống Chủ nhật: nhiều tội phạm ~65-80%, bước suy luận rộng, vẫn nhẹ). Mỗi màn chỉ có **1 thẻ mở sẵn** (có manh mối thật), khoảng 45-50% thẻ là *chuyện phiếm* (không có thông tin), mọi nhân vật có **nghề nghiệp**, manh mối viết theo mẫu câu của game gốc (hàng xóm, hàng/cột, giữa, nằm cạnh, chẵn/lẻ, 'chỉ một trong…', chung hàng xóm…), mỗi màn một chủ đề chuyện phiếm. Độ khó hiệu chỉnh theo tuần của game gốc (`analysis/original_week_analysis.md`, đo bằng `level_check.hardness()`: mean_easiest 1.1-1.5, n3 ≤ 3). Tái tạo màn: `py -m tools.levelgen.gen --size 4 --tier medium --theme rap_chieu --seed 1` rồi `py -m tools.levelgen.assemble`.
 2. **Quy tắc lật bài:**
    - Ban đầu chỉ có 1 vài thẻ bài được lật ngửa công khai (`Public Knowledge Base`). Các thẻ còn lại đều úp mặt.
    - Người chơi chọn một thẻ chưa mở và đưa ra phán đoán: **TỘI PHẠM** hoặc **VÔ TỘI**.
