@@ -64,6 +64,12 @@ class ClueType(str, Enum):
     AT_MOST = "AT_MOST"
     IMPLIES = "IMPLIES"      # Extension 1: If A is Criminal then B is Criminal (C_a -> C_b)
     MAJORITY = "MAJORITY"    # Extension 2: Majority of cells in region are Criminal
+    PARITY = "PARITY"        # Extension 3: odd / even number of people with `status` in the region
+    COMPARE = "COMPARE"      # Extension 4: X has more / fewer / equally many `status` neighbors than Y
+    CONNECTED = "CONNECTED"  # Extension 5: people with `status` in an ordered line form one contiguous run
+    COMPOUND = "COMPOUND"    # Extension 6: conjunction of sub-clues (params["parts"])
+    COUNT_WHERE = "COUNT_WHERE"  # Extension 8: exactly m of the member groups (params["members"]) have exactly k `status` people
+    FLAVOR = "FLAVOR"        # Extension 7: pure flavor text, carries no logical information
 
 @dataclass
 class Clue:
