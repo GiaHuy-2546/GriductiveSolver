@@ -14,7 +14,7 @@ from level_check import check_level, count_solutions
 
 
 def test_levels_unique_and_no_guess():
-    for puzzle in puzzles.ALL_LEVELS + [get_sample_3x3_puzzle()]:
+    for puzzle in [get_sample_3x3_puzzle()]:  # mọi level được kiểm ở tests/test_levels.py
         r = check_level(puzzle)
         assert r["unique"] and r["matches_hidden"] and r["no_guess_solvable"], r
 
