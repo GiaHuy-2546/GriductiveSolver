@@ -152,7 +152,7 @@ class LogicAgent:
         """
         var = self.encoder.coord_to_var[coord]
         negated = [-var] if status == Status.CRIMINAL else [var]
-        num_vars = self.encoder.num_primary_vars
+        num_vars = self.encoder.num_primary_vars   # dpll_solve extends this to cover aux vars found in the clauses
         heuristic = self.dpll.heuristic
 
         def entails(clues: list[Clue]) -> bool:
@@ -282,20 +282,21 @@ class GameEngine:
         self.board = Board(puzzle_data["size"])
         for item in puzzle_data["cells"]:
             self.board.name_to_coord[item["character"]["name"]] = item["coord"]
+            self.board.profession_to_coords.setdefault(item["character"]["profession"], []).append(item["coord"])
 
         validator = CNFEncoder(self.board.get_all_coords())
         for item in puzzle_data["cells"]:
             coord = item["coord"]
             c_info = item["clue"]
             try:
-                ref_cells = self.board.resolve_region(c_info.get("region"))
+                params, ref_cells = self.board.resolve_clue(c_info)
             except ClueValidationError as exc:
                 raise ClueValidationError(f"[{c_info.get('id', 'C_' + coord)}] at {coord}: {exc}") from exc
             clue = Clue(
                 id=c_info.get("id", f"C_{coord}"),
                 clue_type=ClueType(c_info["type"]),
                 description=c_info["description"],
-                params=c_info.get("params", {}),
+                params=params,
                 region_spec=c_info.get("region"),
                 referenced_cells=ref_cells
             )
@@ -419,7 +420,7 @@ class GameEngine:
             "solved_count": sum(1 for c in self.board.cells.values() if c.is_revealed),
             "total_cells": len(self.board.cells),
             "primary_vars": self.logic_agent.encoder.num_primary_vars,
-            "aux_vars": 0,
+            "aux_vars": self.logic_agent.encoder.aux_var_counter - self.logic_agent.encoder.num_primary_vars - 1,
             "initial_clauses": clause_counts[0],
             "final_clauses": clause_counts[-1],
             "avg_clauses": round(sum(clause_counts) / len(clause_counts), 2),

@@ -9,7 +9,8 @@ Với mỗi puzzle kiểm tra:
 2. matches_hidden    : đáp án duy nhất đó trùng đáp án ẩn trong dữ liệu puzzle.
 3. no_guess_solvable : Logic Agent giải xong chỉ bằng suy diễn (stop_reason == SOLVED).
 
-Chạy:  python level_check.py [--bench]   (mọi level + puzzle mẫu; --bench thêm puzzle benchmark)
+Chạy:  python level_check.py [--bench] [--hard]   (mọi level + puzzle mẫu; --bench thêm puzzle benchmark;
+       --hard thêm cột hard = số clue trung bình cần ghép ở bước dễ nhất, 1.0 = luôn đủ 1 clue)
 Mã thoát 1 nếu có màn không đạt.
 """
 
@@ -80,20 +81,72 @@ def check_level(puzzle: dict) -> dict:
     }
 
 
+def _support_cells(engine: GameEngine, support: list) -> int:
+    """Số ô chưa biết (distinct) mà các clue trong tập hỗ trợ tham chiếu (COMPARE: cả hai nhóm hàng xóm)."""
+    cells: set[str] = set()
+    for clue in support:
+        cells.update(clue.referenced_cells)
+        for group in clue.params.get("groups", []):
+            cells.update(group)
+    return sum(1 for c in cells if not engine.board.cells[c].is_revealed)
+
+
+def hardness(puzzle: dict) -> dict:
+    """
+    Độ khó theo cách người chơi giải: ở mỗi bước chọn ô dễ nhất trong các ô đang bị ép buộc.
+    - mean_easiest: số clue tối thiểu (trung bình) cần ghép lại để suy ra ô dễ nhất ở mỗi bước (1.0 = luôn đủ 1 clue).
+    - ge2 / n3: tỉ lệ bước cần >= 2 clue / số bước cần >= 3 clue.
+    - mean_width: trung bình số ô cùng lúc bị ép buộc (càng ít càng ít lựa chọn -> khó hơn).
+    - cells3 / max_cells: với các bước cần >= 3 clue, số ô CHƯA biết (distinct) mà tập clue tối thiểu nhắc tới,
+      trung bình / lớn nhất (0 nếu không có bước nào). Càng nhiều ô, người chơi càng phải cân nhắc nhiều.
+    """
+    engine = GameEngine(puzzle)
+    agent = engine.logic_agent
+    easiest: list[int] = []
+    width: list[int] = []
+    cells3: list[int] = []
+    while True:
+        forced = agent.find_forced_verdicts()
+        if not forced:
+            break
+        expl = {(c, s): agent.explain(c, s) for c, s in forced}
+        sizes = sorted((max(1, len(expl[(c, s)])), c, s) for c, s in forced)
+        easiest.append(sizes[0][0])
+        if sizes[0][0] >= 3:
+            cells3.append(_support_cells(engine, expl[(sizes[0][1], sizes[0][2])]))
+        width.append(len(forced))
+        engine.submit_verdict(sizes[0][1], sizes[0][2])
+    if not easiest:
+        return {"mean_easiest": 0.0, "ge2": 0.0, "n3": 0, "mean_width": 0.0, "steps": 0,
+                "cells3": 0.0, "max_cells": 0}
+    return {"mean_easiest": round(sum(easiest) / len(easiest), 2),
+            "ge2": round(sum(1 for e in easiest if e >= 2) / len(easiest), 2),
+            "n3": sum(1 for e in easiest if e >= 3),
+            "mean_width": round(sum(width) / len(width), 2), "steps": len(easiest),
+            "cells3": round(sum(cells3) / len(cells3), 1) if cells3 else 0.0,
+            "max_cells": max(cells3, default=0)}
+
+
+def _hard_cols(puzzle: dict) -> str:
+    h = hardness(puzzle)
+    return f"{h['mean_easiest']} {h['ge2']} {h['n3']} {h['mean_width']} {h['cells3']}/{h['max_cells']}"
+
+
 def main() -> int:
     targets = list(puzzles.ALL_LEVELS) + [get_sample_3x3_puzzle()]
     if "--bench" in sys.argv:  # thêm các puzzle benchmark của experiments/
         sys.path.insert(0, "experiments")
         import benchmark_puzzles
         targets += benchmark_puzzles.get_all_benchmark_puzzles()
+    show_hard = "--hard" in sys.argv   # thêm cột độ khó (chậm hơn: tính tập clue tối thiểu mỗi bước)
     ok = True
-    print(f"{'level':<16}{'valid':<7}{'solutions':<11}{'clues_only':<12}{'unique':<8}{'matches':<9}{'no-guess':<10}stop  stuck_at")
+    print(f"{'level':<16}{'valid':<7}{'solutions':<11}{'clues_only':<12}{'unique':<8}{'matches':<9}{'no-guess':<10}{'hard (mean ge2 n3 width cells3/max)':<36}stop  stuck_at")
     for puzzle in targets:
         r = check_level(puzzle)
         passed = r["valid"] and r["unique"] and r["matches_hidden"] and r["no_guess_solvable"]
         ok = ok and passed
         print(f"{r['id']:<16}{str(r['valid']):<7}{r['solutions']:<11}{r['clues_only']:<12}{str(r['unique']):<8}{str(r['matches_hidden']):<9}"
-              f"{str(r['no_guess_solvable']):<10}{r['stop_reason']}  {','.join(r['stuck_at']) or '-'}"
+              f"{str(r['no_guess_solvable']):<10}{(_hard_cols(puzzle) if passed and show_hard else "-")!s:<36}{r['stop_reason']}  {','.join(r['stuck_at']) or '-'}"
               f"{'' if passed else '   <-- FAIL ' + r['error']}")
     return 0 if ok else 1
 
