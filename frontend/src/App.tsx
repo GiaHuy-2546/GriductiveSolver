@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { api, getSessionId, resetSessionId, API_BASE_URL } from "./api";
 import { CellData, GameState, SettingsConfig, HintResponse } from "./types";
 import { sound } from "./sound";
@@ -15,6 +15,7 @@ import { FeedbackToast, ToastMessage } from "./components/FeedbackToast";
 import { HintModal } from "./components/HintModal";
 import { ServerLoadingScreen } from "./components/ServerLoadingScreen";
 import { loadPlayedLevels, loadCompletedLevels, savePlayedLevel, saveCompletedLevel } from "./utils/progressStorage";
+import { getMentionedCharacters, renderHighlightedText } from "./utils/clueParser";
 import { AlertCircle, RefreshCw, Trophy, ArrowRight, Eye, Grid, FileText, Check } from "lucide-react";
 
 export const DEFAULT_LEVELS: LevelInfo[] = [
@@ -541,6 +542,27 @@ export function App() {
     }
   };
 
+  // Active clue currently highlighted / inspected
+  const activeClue = useMemo(() => {
+    if (!activeClueId) return null;
+    return (
+      gameState.revealed_clues.find((c) => c.id === activeClueId) ||
+      gameState.cells.find((c) => c.clue?.id === activeClueId)?.clue ||
+      null
+    );
+  }, [activeClueId, gameState.revealed_clues, gameState.cells]);
+
+  // Mentioned characters in the currently highlighted clue and their matching colors
+  const activeMentionMap = useMemo(() => {
+    if (!activeClue?.description) return {};
+    const mentions = getMentionedCharacters(activeClue.description, gameState.cells);
+    const map: Record<string, { color: string; glow: string }> = {};
+    mentions.forEach((m) => {
+      map[m.coord] = { color: m.style.color, glow: m.style.glow };
+    });
+    return map;
+  }, [activeClue, gameState.cells]);
+
   // Toggle clue highlight
   const handleToggleHighlight = (clueId: string, cells: string[]) => {
     sound.playClick();
@@ -549,7 +571,14 @@ export function App() {
       setHighlightedCoords([]);
     } else {
       setActiveClueId(clueId);
-      setHighlightedCoords(cells);
+      const foundClue =
+        gameState.revealed_clues.find((c) => c.id === clueId) ||
+        gameState.cells.find((c) => c.clue?.id === clueId)?.clue;
+      const desc = foundClue?.description || "";
+      const mentions = getMentionedCharacters(desc, gameState.cells);
+      const mentionedCoords = mentions.map((m) => m.coord);
+      const combined = Array.from(new Set([...cells, ...mentionedCoords]));
+      setHighlightedCoords(combined);
     }
   };
 
@@ -877,8 +906,11 @@ export function App() {
                     <CharacterCard
                       key={cell.coord}
                       cell={cell}
+                      allCells={gameState.cells}
                       isSelected={verdictModalCell?.coord === cell.coord}
                       isHighlighted={highlightedCoords.includes(cell.coord)}
+                      highlightColor={activeMentionMap[cell.coord]?.color}
+                      highlightGlow={activeMentionMap[cell.coord]?.glow}
                       isRejected={rejectedCoord === cell.coord}
                       isPulsing={pulsingCoord === cell.coord}
                       isFlipping={flippingCoords.includes(cell.coord)}
@@ -915,6 +947,9 @@ export function App() {
                     boxShadow: "0 4px 14px rgba(0,0,0,0.22)",
                     cursor: "pointer",
                     zIndex: 20,
+                    maxWidth: "90%",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                     animation: "fade-in 180ms ease-out",
                   }}
@@ -926,8 +961,14 @@ export function App() {
                   }}
                   title={settings.language === "vi" ? "Chạm để tắt soi ô" : "Tap to clear inspect"}
                 >
-                  <Eye size={14} color="var(--color-highlight-border)" />
-                  <span>{settings.language === "vi" ? "Đang soi manh mối (Chạm để tắt)" : "Inspecting Clue (Tap to clear)"}</span>
+                  <Eye size={14} color="var(--color-highlight-border)" style={{ flexShrink: 0 }} />
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {activeClue?.description
+                      ? renderHighlightedText(activeClue.description, getMentionedCharacters(activeClue.description, gameState.cells))
+                      : settings.language === "vi"
+                      ? "Đang soi manh mối (Chạm để tắt)"
+                      : "Inspecting Clue (Tap to clear)"}
+                  </span>
                 </div>
               )}
             </section>
@@ -953,6 +994,7 @@ export function App() {
               <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
                 <ClueList
                   clues={gameState.revealed_clues || []}
+                  allCells={gameState.cells}
                   activeHighlightId={activeClueId}
                   onToggleHighlight={handleToggleHighlight}
                   onSelectInspect={(id, cells) => {
@@ -1018,6 +1060,7 @@ export function App() {
       <HintModal
         hint={hintData}
         cell={hintCell}
+        allCells={gameState.cells}
         isOpen={isHintModalOpen}
         onClose={() => setIsHintModalOpen(false)}
         lang={settings.language}

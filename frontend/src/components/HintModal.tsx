@@ -2,10 +2,12 @@ import React from "react";
 import { HintResponse, CellData } from "../types";
 import { SvgAvatar } from "./SvgAvatars";
 import { Lightbulb, Shield, Skull, X, Check } from "lucide-react";
+import { getMentionedCharacters, renderHighlightedText } from "../utils/clueParser";
 
 interface HintModalProps {
   hint: HintResponse | null;
   cell: CellData | null;
+  allCells?: CellData[];
   isOpen: boolean;
   onClose: () => void;
   lang: "vi" | "en";
@@ -14,6 +16,7 @@ interface HintModalProps {
 export const HintModal: React.FC<HintModalProps> = ({
   hint,
   cell,
+  allCells = [],
   isOpen,
   onClose,
   lang,
@@ -202,7 +205,7 @@ export const HintModal: React.FC<HintModalProps> = ({
           <strong style={{ display: "block", color: "var(--color-accent)", marginBottom: "4px", fontSize: "0.78rem" }}>
             {lang === "vi" ? "Căn cứ logic:" : "Deduction Reason:"}
           </strong>
-          <span>{hint.reason}</span>
+          <span>{hint.reason ? renderHighlightedText(hint.reason, getMentionedCharacters(hint.reason, allCells)) : ""}</span>
         </div>
 
         {/* Action Button: Got It */}

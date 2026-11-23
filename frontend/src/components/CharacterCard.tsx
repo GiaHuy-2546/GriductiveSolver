@@ -1,8 +1,9 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import { CellData } from "../types";
 import { FlipCard } from "./FlipCard/FlipCard";
 import { SvgAvatar } from "./SvgAvatars";
 import { EyeOff } from "lucide-react";
+import { getMentionedCharacters, renderHighlightedText } from "../utils/clueParser";
 
 export type MarkColor = "red" | "green" | "yellow" | "blue" | "purple";
 
@@ -16,8 +17,11 @@ export const MARK_PALETTE: Record<MarkColor, { hex: string; name_vi: string; nam
 
 interface CharacterCardProps {
   cell: CellData;
+  allCells?: CellData[];
   isSelected: boolean;
   isHighlighted: boolean;
+  highlightColor?: string;
+  highlightGlow?: string;
   isRejected: boolean;
   isPulsing?: boolean;
   isFlipping?: boolean;
@@ -32,8 +36,11 @@ interface CharacterCardProps {
 
 export const CharacterCard: React.FC<CharacterCardProps> = ({
   cell,
+  allCells = [],
   isSelected,
   isHighlighted,
+  highlightColor,
+  highlightGlow,
   isRejected,
   isPulsing = false,
   isFlipping = false,
@@ -48,6 +55,12 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   const [imgError, setImgError] = useState(false);
   const timerRef = useRef<number | null>(null);
   const longPressFired = useRef<boolean>(false);
+
+  // Mentioned characters inside this card's clue (for colored names)
+  const cardMentions = useMemo(() => {
+    if (!cell.clue?.description || !allCells.length) return [];
+    return getMentionedCharacters(cell.clue.description, allCells);
+  }, [cell.clue?.description, allCells]);
 
   // Scaled dimensions based on grid size
   const is5x5 = gridSize >= 5;
@@ -329,7 +342,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
             </div>
           )}
           <div style={{ wordBreak: "break-word" }}>
-            {cell.clue.description}
+            {renderHighlightedText(cell.clue.description, cardMentions)}
           </div>
         </div>
       )}
@@ -342,6 +355,8 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       isFlipping={isFlipping}
       isSelected={isSelected}
       isHighlighted={isHighlighted}
+      highlightColor={highlightColor}
+      highlightGlow={highlightGlow}
       isRejected={isRejected}
       isPulsing={isPulsing}
       isHintTarget={isHintTarget}

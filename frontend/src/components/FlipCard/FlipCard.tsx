@@ -6,6 +6,8 @@ interface FlipCardProps {
   isFlipping?: boolean;
   isSelected?: boolean;
   isHighlighted?: boolean;
+  highlightColor?: string;
+  highlightGlow?: string;
   isRejected?: boolean;
   isPulsing?: boolean;
   isHintTarget?: boolean;
@@ -27,6 +29,8 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   isFlipping = false,
   isSelected = false,
   isHighlighted = false,
+  highlightColor,
+  highlightGlow,
   isRejected = false,
   isPulsing = false,
   isHintTarget = false,
@@ -44,11 +48,22 @@ export const FlipCard: React.FC<FlipCardProps> = ({
 }) => {
   const cardRadius = gridSize >= 5 ? "8px" : gridSize === 4 ? "12px" : "16px";
 
+  const cardStyle: React.CSSProperties = {
+    "--radius-card": cardRadius,
+    ...(isHighlighted && highlightColor
+      ? {
+          "--card-highlight-border": highlightColor,
+          "--card-highlight-glow":
+            highlightGlow || `0 0 0 3.5px ${highlightColor}, 0 0 14px ${highlightColor}66`,
+        }
+      : {}),
+  } as React.CSSProperties;
+
   return (
     <button
       type="button"
       className="flip-card"
-      style={{ "--radius-card": cardRadius } as React.CSSProperties}
+      style={cardStyle}
       data-flipped={isFlipped}
       data-flipping={isFlipping}
       data-selected={isSelected}

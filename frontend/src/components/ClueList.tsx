@@ -1,9 +1,11 @@
 import React from "react";
-import { RevealedClueItem } from "../types";
+import { RevealedClueItem, CellData } from "../types";
 import { FileText, Eye, Check, EyeOff } from "lucide-react";
+import { getMentionedCharacters, renderHighlightedText } from "../utils/clueParser";
 
 interface ClueListProps {
   clues: RevealedClueItem[];
+  allCells?: CellData[];
   activeHighlightId: string | null;
   onToggleHighlight: (clueId: string, cells: string[]) => void;
   dimmedCoords?: Set<string>;
@@ -14,6 +16,7 @@ interface ClueListProps {
 
 export const ClueList: React.FC<ClueListProps> = ({
   clues,
+  allCells = [],
   activeHighlightId,
   onToggleHighlight,
   dimmedCoords,
@@ -132,7 +135,7 @@ export const ClueList: React.FC<ClueListProps> = ({
                     textDecoration: isDimmed ? "line-through" : "none",
                   }}
                 >
-                  "{clue.description}"
+                  "{renderHighlightedText(clue.description, getMentionedCharacters(clue.description, allCells))}"
                 </div>
               </div>
 
