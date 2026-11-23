@@ -67,7 +67,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   const is4x4 = gridSize === 4;
 
   const frontAvatarSize = is5x5 ? 32 : is4x4 ? 40 : 48;
-  const backAvatarSize = is5x5 ? 20 : is4x4 ? 24 : 28;
+  const backAvatarSize = is5x5 ? 16 : is4x4 ? 18 : 20;
 
   // Render character portrait: image with SVG fallback
   const renderAvatar = (fallbackSize: number, cssVar?: string, borderColor?: string) => {
@@ -80,8 +80,8 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           height: sizeStyle,
           borderRadius: "50%",
           overflow: "hidden",
-          border: `2px solid ${borderColor || "var(--color-line)"}`,
-          boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
+          border: `${borderColor ? "1px" : "2px"} solid ${borderColor || "var(--color-line)"}`,
+          boxShadow: borderColor ? "0 1px 2px rgba(0,0,0,0.06)" : "0 2px 4px rgba(0,0,0,0.08)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -263,63 +263,74 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     >
       {renderMarkBadge()}
 
-      {/* Header Row: Coord badge + Avatar + Name & Profession all at top-left! */}
+      {/* Header Row: Micro Coord badge + Micro Avatar + Compact Name & Profession all on one line */}
       <div
         style={{
           display: "flex",
           alignItems: "center",
-          gap: is5x5 ? "4px" : "6px",
-          marginBottom: is5x5 ? "3px" : "4px",
+          gap: is5x5 ? "3px" : "4px",
+          marginBottom: is5x5 ? "2px" : "3px",
           minWidth: 0,
           flexShrink: 0,
         }}
       >
-        {/* Coord badge with status accent border */}
+        {/* Coord badge: ultra small and compact */}
         <span
           style={{
-            fontSize: `var(--card-coord-font, ${is5x5 ? "0.60rem" : is4x4 ? "0.68rem" : "0.74rem"})`,
+            fontSize: `var(--card-back-coord-font, ${is5x5 ? "0.50rem" : is4x4 ? "0.54rem" : "0.58rem"})`,
             fontWeight: 800,
             background: "var(--color-surface)",
             color: "var(--color-ink)",
-            padding: is5x5 ? "1px 4px" : "1.5px 5px",
-            borderRadius: "5px",
-            border: `1.5px solid ${statusColor}`,
+            padding: "0.5px 3.5px",
+            borderRadius: "3px",
+            border: `1px solid ${statusColor}`,
             flexShrink: 0,
+            lineHeight: 1.1,
+            letterSpacing: "-0.02em",
           }}
         >
           {cell.coord}
         </span>
 
-        {/* Character Avatar at top-left next to coord */}
+        {/* Character Avatar: micro thumbnail */}
         {renderAvatar(backAvatarSize, "--card-back-avatar", statusColor)}
 
-        {/* Character Name & Profession */}
-        <div style={{ textAlign: "left", minWidth: 0, flex: 1, overflow: "hidden" }}>
-          <div
+        {/* Character Name & Profession on single tight line */}
+        <div
+          style={{
+            textAlign: "left",
+            minWidth: 0,
+            flex: 1,
+            overflow: "hidden",
+            display: "flex",
+            alignItems: "baseline",
+            gap: "4px",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <span
             style={{
               fontWeight: 800,
-              fontSize: `var(--card-name-font, ${is5x5 ? "0.66rem" : is4x4 ? "0.74rem" : "0.80rem"})`,
+              fontSize: `var(--card-back-name-font, ${is5x5 ? "0.60rem" : is4x4 ? "0.66rem" : "0.72rem"})`,
               color: "var(--color-ink)",
               lineHeight: 1.1,
-              whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
             }}
           >
             {cell.name}
-          </div>
-          <div
+          </span>
+          <span
             style={{
-              fontSize: `var(--card-prof-font, ${is5x5 ? "0.50rem" : is4x4 ? "0.56rem" : "0.62rem"})`,
+              fontSize: `var(--card-back-prof-font, ${is5x5 ? "0.48rem" : is4x4 ? "0.52rem" : "0.56rem"})`,
               color: "var(--color-ink-muted)",
               fontWeight: 600,
-              whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
             }}
           >
             {cell.profession}
-          </div>
+          </span>
         </div>
       </div>
 
@@ -341,9 +352,9 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
             border: "1px solid var(--color-line)",
             display: "flex",
             flexDirection: "column",
-            justifyContent: "flex-start",
+            justifyContent: "center",
             boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
-            overflowY: "auto",
+            overflow: "hidden",
             position: "relative",
             transition: "opacity 200ms ease, text-decoration 200ms ease",
           }}
