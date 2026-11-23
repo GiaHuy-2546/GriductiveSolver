@@ -53,7 +53,7 @@ def get_level_2_4x4() -> dict:
         "name": "Vụ án 2: Thám tử tập sự",
         "name_en": "Case 2: Apprentice Detective",
         "size": 4,
-        "difficulty": "Easy",
+        "difficulty": "Basic",
         "description": "Vụ án mở rộng lên khu phố 16 người với mạng lưới manh mối phức tạp.",
         "description_en": "The case expands to a district of 16 suspects with chained clues.",
         "cells": [
@@ -190,7 +190,7 @@ def get_level_3_5x5() -> dict:
         "name": "Vụ án 3: Đại án thành phố",
         "name_en": "Case 3: City-wide Case",
         "size": 5,
-        "difficulty": "Easy",
+        "difficulty": "Basic",
         "description": "Đại án toàn thành phố với 25 nghi phạm. Manh mối còn trực tiếp, hợp để khởi động.",
         "description_en": "A city-wide case with 25 suspects. Clues are still direct, a good warm-up.",
         "cells": cells

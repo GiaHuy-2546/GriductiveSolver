@@ -14,6 +14,7 @@ import { MainMenu, LevelInfo } from "./components/MainMenu";
 import { FeedbackToast, ToastMessage } from "./components/FeedbackToast";
 import { HintModal } from "./components/HintModal";
 import { ServerLoadingScreen } from "./components/ServerLoadingScreen";
+import { loadPlayedLevels, loadCompletedLevels, savePlayedLevel, saveCompletedLevel } from "./utils/progressStorage";
 import { AlertCircle, RefreshCw, Trophy, ArrowRight, Eye, Grid, FileText, Check } from "lucide-react";
 
 export const DEFAULT_LEVELS: LevelInfo[] = [
@@ -32,7 +33,7 @@ export const DEFAULT_LEVELS: LevelInfo[] = [
     name: "Vụ án 2: Thám tử tập sự",
     name_en: "Case 2: Detective",
     size: 4,
-    difficulty: "Easy",
+    difficulty: "Basic",
     description: "Vụ án mở rộng lên khu phố 16 người với mạng lưới manh mối phức tạp.",
     description_en: "The case expands to a district of 16 suspects with chained clues.",
     total_cells: 16,
@@ -42,7 +43,7 @@ export const DEFAULT_LEVELS: LevelInfo[] = [
     name: "Vụ án 3: Đại án thành phố",
     name_en: "Case 3: City-wide Case",
     size: 5,
-    difficulty: "Easy",
+    difficulty: "Basic",
     description: "Đại án toàn thành phố với 25 nghi phạm. Manh mối còn trực tiếp, hợp để khởi động.",
     description_en: "A city-wide case with 25 suspects. Clues are still direct, a good warm-up.",
     total_cells: 25,
@@ -88,6 +89,10 @@ export function App() {
   const [gameState, setGameState] = useState<GameState>(DEFAULT_GAME_STATE);
   const [levels, setLevels] = useState<LevelInfo[]>(DEFAULT_LEVELS);
   const [currentLevelId, setCurrentLevelId] = useState<string>("level_1_3x3");
+
+  // Persistent progress tracking across sessions (localStorage + Cookies)
+  const [playedLevels, setPlayedLevels] = useState<Set<string>>(() => loadPlayedLevels());
+  const [completedLevels, setCompletedLevels] = useState<Set<string>>(() => loadCompletedLevels());
 
   const [loading, setLoading] = useState<boolean>(false);
   const [serverReady, setServerReady] = useState<boolean>(false);
@@ -220,9 +225,21 @@ export function App() {
     loadInitialData();
   }, [loadInitialData]);
 
+  // Track level completion into persistent storage & state (localStorage + Cookies)
+  useEffect(() => {
+    if (gameState.is_won && gameState.level_id) {
+      const updatedComp = saveCompletedLevel(gameState.level_id);
+      setCompletedLevels(new Set(updatedComp));
+      const updatedPlayed = savePlayedLevel(gameState.level_id);
+      setPlayedLevels(new Set(updatedPlayed));
+    }
+  }, [gameState.is_won, gameState.level_id]);
+
   // Select level
   const handleSelectLevel = async (levelId: string) => {
     sound.playClick();
+    const updated = savePlayedLevel(levelId);
+    setPlayedLevels(new Set(updated));
     try {
       setIsBusy(true);
       const resp = await api.selectLevel(levelId);
@@ -249,6 +266,8 @@ export function App() {
   // Safe Start Game from Menu (ensures server session level perfectly matches chosen level)
   const handleStartGame = async () => {
     sound.playClick();
+    const updated = savePlayedLevel(currentLevelId);
+    setPlayedLevels(new Set(updated));
     if (gameState.level_id !== currentLevelId) {
       await handleSelectLevel(currentLevelId);
     }
@@ -628,6 +647,8 @@ export function App() {
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenHelp={() => setIsMenuOpen(true)}
           lang={settings.language}
+          playedLevels={playedLevels}
+          completedLevels={completedLevels}
         />
       ) : (
         /* View 2: Active Gameplay Screen */
