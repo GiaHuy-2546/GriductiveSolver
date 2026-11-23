@@ -38,7 +38,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     name: "Vụ án 1: Tân binh",
     name_en: "Case 1: Novice",
     size: 3,
-    difficulty: "Easy",
+    difficulty: "Basic",
     description: "Bắt đầu với vụ án nhỏ tại thị trấn 9 cư dân.",
     description_en: "Start with a small mystery in a town of 9 residents.",
     total_cells: 9,
@@ -117,7 +117,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     >
                       {lvl.size}x{lvl.size} ({lvl.total_cells} {lang === "vi" ? "người" : "suspects"})
                     </span>
-                    <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-ink-muted)" }}>
+                    <span style={{ fontSize: "0.75rem", fontWeight: 700, color: lvl.difficulty === "Nightmare" ? "var(--color-negative)" : "var(--color-ink-muted)" }}>
                       {lvl.difficulty}
                     </span>
                   </div>
