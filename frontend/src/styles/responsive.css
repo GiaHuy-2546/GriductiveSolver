@@ -84,6 +84,174 @@
 }
 
 /* ==========================================================================
+   DESKTOP & LARGE DISPLAY BREAKPOINTS (>= 769px)
+   Enhanced typography, wider horizontal card aspect ratio, spacious layout
+   ========================================================================== */
+@media screen and (min-width: 769px) {
+  :root {
+    --header-title-max-width: 320px;
+    --header-title-font: 1.05rem;
+    --header-badge-font: 0.74rem;
+    --header-sub-font: 0.78rem;
+    --header-timer-font: 0.98rem;
+    --header-timer-padding: 6px 14px;
+    --header-btn-font: 0.86rem;
+    --header-btn-padding: 7px 12px;
+    --header-icon-btn-padding: 9px;
+    --header-menu-btn-padding: 7px 12px;
+    --header-menu-btn-font: 0.86rem;
+
+    --clue-header-font: 1.05rem;
+    --clue-badge-font: 0.82rem;
+    --clue-card-padding: 12px 14px;
+    --clue-coord-font: 0.78rem;
+    --clue-coord-padding: 2px 7px;
+    --clue-name-font: 0.88rem;
+    --clue-text-font: 0.94rem;
+    --clue-text-lh: 1.45;
+  }
+
+  .play-main-container {
+    max-width: 1720px !important;
+    padding: 10px 24px 14px !important;
+    gap: 20px !important;
+  }
+
+  .dossier-column {
+    width: 380px !important;
+    max-width: 420px !important;
+  }
+
+  /* ClueList desktop scaling */
+  .clue-list-header h3 {
+    font-size: 1.05rem !important;
+  }
+  .clue-item-card {
+    padding: 12px 14px !important;
+    gap: 12px !important;
+  }
+  .clue-source-coord {
+    font-size: 0.78rem !important;
+    padding: 2px 7px !important;
+  }
+  .clue-source-name {
+    font-size: 0.88rem !important;
+  }
+  .clue-text {
+    font-size: 0.94rem !important;
+    line-height: 1.45 !important;
+  }
+
+  /* Board grid aspect ratios on desktop - wider cells */
+  .board-container {
+    padding: 8px !important;
+  }
+
+  .board-grid {
+    height: auto !important;
+    max-height: calc(100dvh - 96px) !important;
+  }
+
+  .board-grid[data-size="3"] {
+    aspect-ratio: 1.34 / 1 !important;
+    max-width: min(calc(100vw - 440px), calc((100dvh - 96px) * 1.34), 1080px) !important;
+    gap: 14px !important;
+    --board-gap: 14px;
+    --card-front-avatar: 68px;
+    --card-back-avatar: 42px;
+    --card-name-font: 1.12rem;
+    --card-prof-font: 0.88rem;
+    --card-coord-font: 0.92rem;
+    --card-clue-font: 1.02rem;
+    --card-clue-line-height: 1.45;
+    --card-padding: 12px 14px;
+    --card-clue-padding: 10px 14px;
+  }
+
+  .board-grid[data-size="4"] {
+    aspect-ratio: 1.42 / 1 !important;
+    max-width: min(calc(100vw - 440px), calc((100dvh - 96px) * 1.42), 1260px) !important;
+    gap: 10px !important;
+    --board-gap: 10px;
+    --card-front-avatar: 56px;
+    --card-back-avatar: 34px;
+    --card-name-font: 1.00rem;
+    --card-prof-font: 0.80rem;
+    --card-coord-font: 0.84rem;
+    --card-clue-font: 0.92rem;
+    --card-clue-line-height: 1.42;
+    --card-padding: 8px 12px;
+    --card-clue-padding: 7px 11px;
+  }
+
+  .board-grid[data-size="5"] {
+    aspect-ratio: 1.52 / 1 !important;
+    max-width: min(calc(100vw - 440px), calc((100dvh - 96px) * 1.52), 1400px) !important;
+    gap: 8px !important;
+    --board-gap: 8px;
+    --card-front-avatar: 46px;
+    --card-back-avatar: 28px;
+    --card-name-font: 0.90rem;
+    --card-prof-font: 0.72rem;
+    --card-coord-font: 0.78rem;
+    --card-clue-font: 0.84rem;
+    --card-clue-line-height: 1.38;
+    --card-padding: 6px 10px;
+    --card-clue-padding: 5px 9px;
+  }
+}
+
+@media screen and (min-width: 1440px) {
+  :root {
+    --header-title-font: 1.12rem;
+    --header-timer-font: 1.04rem;
+    --header-btn-font: 0.90rem;
+    --header-btn-padding: 8px 14px;
+    --header-icon-btn-padding: 10px;
+    --header-menu-btn-padding: 8px 14px;
+    --header-menu-btn-font: 0.90rem;
+  }
+
+  .play-main-container {
+    max-width: 1840px !important;
+    gap: 24px !important;
+  }
+
+  .dossier-column {
+    width: 420px !important;
+    max-width: 460px !important;
+  }
+
+  .clue-list-header h3 {
+    font-size: 1.10rem !important;
+  }
+  .clue-text {
+    font-size: 0.98rem !important;
+  }
+
+  .board-grid[data-size="3"] {
+    --card-clue-font: 1.08rem;
+    --card-name-font: 1.18rem;
+    --card-front-avatar: 76px;
+    --card-back-avatar: 46px;
+  }
+
+  .board-grid[data-size="4"] {
+    --card-clue-font: 0.96rem;
+    --card-name-font: 1.06rem;
+    --card-front-avatar: 62px;
+    --card-back-avatar: 38px;
+  }
+
+  .board-grid[data-size="5"] {
+    --card-clue-font: 0.88rem;
+    --card-name-font: 0.96rem;
+    --card-front-avatar: 50px;
+    --card-back-avatar: 32px;
+  }
+}
+
+/* ==========================================================================
    MOBILE & TABLET BREAKPOINTS (<= 768px)
    ========================================================================== */
 @media screen and (max-width: 768px) {

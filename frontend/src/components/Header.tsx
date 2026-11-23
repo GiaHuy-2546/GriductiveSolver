@@ -96,12 +96,12 @@ export const Header: React.FC<HeaderProps> = ({
             display: "flex",
             alignItems: "center",
             gap: "4px",
-            padding: "6px 8px",
+            padding: "var(--header-menu-btn-padding, 6px 8px)",
             borderRadius: "var(--radius-control)",
             background: "var(--color-surface-raised)",
             border: "1px solid var(--color-line)",
             fontWeight: 800,
-            fontSize: "0.8rem",
+            fontSize: "var(--header-menu-btn-font, 0.8rem)",
             color: "var(--color-ink)",
             flexShrink: 0,
           }}
@@ -115,14 +115,14 @@ export const Header: React.FC<HeaderProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
             <span
               style={{
-                fontSize: "0.92rem",
+                fontSize: "var(--header-title-font, 0.92rem)",
                 fontWeight: 800,
                 color: "var(--color-ink)",
                 letterSpacing: "-0.02em",
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
-                maxWidth: "160px",
+                maxWidth: "var(--header-title-max-width, 160px)",
               }}
               title={levelName || "Griductive"}
             >
@@ -130,7 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
             <span
               style={{
-                fontSize: "0.68rem",
+                fontSize: "var(--header-badge-font, 0.68rem)",
                 fontWeight: 800,
                 background: "var(--color-surface-raised)",
                 color: "var(--color-accent)",
@@ -145,7 +145,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           <div
             style={{
-              fontSize: "0.7rem",
+              fontSize: "var(--header-sub-font, 0.7rem)",
               color: "var(--color-ink-muted)",
               fontWeight: 600,
               whiteSpace: "nowrap",
@@ -162,9 +162,9 @@ export const Header: React.FC<HeaderProps> = ({
         style={{
           background: "var(--color-surface-raised)",
           border: "1px solid var(--color-line)",
-          padding: "5px 10px",
+          padding: "var(--header-timer-padding, 5px 10px)",
           borderRadius: "var(--radius-chip)",
-          fontSize: "0.88rem",
+          fontSize: "var(--header-timer-font, 0.88rem)",
           fontWeight: 700,
           color: "var(--color-ink)",
           display: "flex",
@@ -200,9 +200,9 @@ export const Header: React.FC<HeaderProps> = ({
               gap: "5px",
               background: isMarkMode ? "var(--color-accent)" : "var(--color-surface-raised)",
               border: `1.5px solid ${isMarkMode ? "var(--color-accent)" : "var(--color-line)"}`,
-              padding: "6px 11px",
+              padding: "var(--header-btn-padding, 6px 11px)",
               borderRadius: "var(--radius-control)",
-              fontSize: "0.8rem",
+              fontSize: "var(--header-btn-font, 0.8rem)",
               fontWeight: 800,
               color: isMarkMode ? "#ffffff" : "var(--color-ink)",
               boxShadow: isMarkMode ? "0 0 10px rgba(59, 130, 246, 0.45)" : "none",
@@ -215,7 +215,7 @@ export const Header: React.FC<HeaderProps> = ({
             }
           >
             <Highlighter size={16} color={isMarkMode ? "#ffffff" : "var(--color-accent)"} />
-            <span style={{ fontSize: "0.78rem" }}>
+            <span style={{ fontSize: "var(--header-btn-font, 0.78rem)" }}>
               {isMarkMode
                 ? lang === "vi" ? "Đánh dấu: BẬT" : "Mark: ON"
                 : lang === "vi" ? "Đánh dấu" : "Mark"}
@@ -234,9 +234,9 @@ export const Header: React.FC<HeaderProps> = ({
             gap: "5px",
             background: isHintActive ? "rgba(234, 179, 8, 0.18)" : "var(--color-surface-raised)",
             border: `1.5px solid ${isHintActive ? "#eab308" : "var(--color-line)"}`,
-            padding: "6px 11px",
+            padding: "var(--header-btn-padding, 6px 11px)",
             borderRadius: "var(--radius-control)",
-            fontSize: "0.8rem",
+            fontSize: "var(--header-btn-font, 0.8rem)",
             fontWeight: 800,
             color: isHintActive ? "#ca8a04" : "var(--color-ink)",
             boxShadow: isHintActive ? "0 0 10px rgba(234, 179, 8, 0.45)" : "none",
@@ -245,7 +245,7 @@ export const Header: React.FC<HeaderProps> = ({
           title={lang === "vi" ? "Gợi ý nước đi tiếp theo" : "Get a hint"}
         >
           <Lightbulb size={16} color="#eab308" />
-          <span style={{ fontSize: "0.78rem" }}>
+          <span style={{ fontSize: "var(--header-btn-font, 0.78rem)" }}>
             {lang === "vi" ? "Gợi ý" : "Hint"}
           </span>
         </button>
@@ -261,9 +261,9 @@ export const Header: React.FC<HeaderProps> = ({
             gap: "4px",
             background: "var(--color-surface-raised)",
             border: "1px solid var(--color-line)",
-            padding: "6px 10px",
+            padding: "var(--header-btn-padding, 6px 10px)",
             borderRadius: "var(--radius-control)",
-            fontSize: "0.8rem",
+            fontSize: "var(--header-btn-font, 0.8rem)",
             fontWeight: 700,
             color: "var(--color-accent)",
           }}
@@ -278,7 +278,7 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={onRestart}
           disabled={isBusy}
           style={{
-            padding: "8px",
+            padding: "var(--header-icon-btn-padding, 8px)",
             borderRadius: "var(--radius-control)",
             background: "var(--color-surface-raised)",
             border: "1px solid var(--color-line)",
@@ -296,7 +296,7 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           onClick={onToggleTheme}
           style={{
-            padding: "8px",
+            padding: "var(--header-icon-btn-padding, 8px)",
             borderRadius: "var(--radius-control)",
             background: "var(--color-surface-raised)",
             border: "1px solid var(--color-line)",
@@ -314,7 +314,7 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           onClick={onOpenSettings}
           style={{
-            padding: "8px",
+            padding: "var(--header-icon-btn-padding, 8px)",
             borderRadius: "var(--radius-control)",
             background: "var(--color-surface-raised)",
             border: "1px solid var(--color-line)",
@@ -332,7 +332,7 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           onClick={onOpenMenu}
           style={{
-            padding: "8px",
+            padding: "var(--header-icon-btn-padding, 8px)",
             borderRadius: "var(--radius-control)",
             background: "var(--color-surface-raised)",
             border: "1px solid var(--color-line)",

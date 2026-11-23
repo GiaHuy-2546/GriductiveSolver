@@ -893,12 +893,8 @@ export function App() {
                     display: "grid",
                     gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
                     gridTemplateRows: `repeat(${gridSize}, 1fr)`,
-                    gap: gridSize >= 5 ? "6px" : gridSize === 4 ? "8px" : "12px",
+                    gap: "var(--board-gap, " + (gridSize >= 5 ? "6px" : gridSize === 4 ? "8px" : "12px") + ")",
                     width: "100%",
-                    height: "100%",
-                    maxHeight: "calc(100dvh - 120px)",
-                    maxWidth: gridSize >= 5 ? "calc((100dvh - 120px) * 1.15)" : gridSize === 4 ? "calc((100dvh - 120px) * 1.08)" : "calc(100dvh - 120px)",
-                    aspectRatio: gridSize >= 5 ? "1.15 / 1" : gridSize === 4 ? "1.08 / 1" : "1 / 1",
                     margin: "auto",
                   }}
                 >

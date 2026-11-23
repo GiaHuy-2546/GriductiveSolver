@@ -70,29 +70,42 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   const backAvatarSize = is5x5 ? 20 : is4x4 ? 24 : 28;
 
   // Render character portrait: image with SVG fallback
-  const renderAvatar = (size: number, borderColor?: string) => {
-    if (!imgError && cell.avatar) {
-      return (
-        <img
-          src={cell.avatar}
-          alt={cell.name}
-          width={size}
-          height={size}
-          style={{
-            width: size,
-            height: size,
-            borderRadius: "50%",
-            objectFit: "cover",
-            border: `2px solid ${borderColor || "var(--color-line)"}`,
-            boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
-            display: "block",
-            flexShrink: 0,
-          }}
-          onError={() => setImgError(true)}
-        />
-      );
-    }
-    return <SvgAvatar name={cell.name} profession={cell.profession} size={size} />;
+  const renderAvatar = (fallbackSize: number, cssVar?: string, borderColor?: string) => {
+    const sizeStyle = cssVar ? `var(${cssVar}, ${fallbackSize}px)` : `${fallbackSize}px`;
+
+    return (
+      <div
+        style={{
+          width: sizeStyle,
+          height: sizeStyle,
+          borderRadius: "50%",
+          overflow: "hidden",
+          border: `2px solid ${borderColor || "var(--color-line)"}`,
+          boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          flexShrink: 0,
+        }}
+      >
+        {!imgError && cell.avatar ? (
+          <img
+            src={cell.avatar}
+            alt={cell.name}
+            style={{
+              width: "100%",
+              height: "100%",
+              borderRadius: "50%",
+              objectFit: "cover",
+              display: "block",
+            }}
+            onError={() => setImgError(true)}
+          />
+        ) : (
+          <SvgAvatar name={cell.name} profession={cell.profession} size="100%" />
+        )}
+      </div>
+    );
   };
 
   // Long press event handlers (450ms) - only allowed for revealed cards with clues
@@ -152,7 +165,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
         display: "flex",
         flexDirection: "column",
         height: "100%",
-        padding: is5x5 ? "4px 5px" : is4x4 ? "6px" : "8px",
+        padding: `var(--card-padding, ${is5x5 ? "4px 5px" : is4x4 ? "6px" : "8px"})`,
         boxSizing: "border-box",
         background: "var(--color-surface)",
         borderRadius: "var(--radius-card, 16px)",
@@ -162,11 +175,11 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     >
       {renderMarkBadge()}
 
-      {/* Top row: Coord badge only (Status removed as requested) */}
+      {/* Top row: Coord badge only */}
       <div style={{ display: "flex", alignItems: "center", marginBottom: is5x5 ? "1px" : "3px" }}>
         <span
           style={{
-            fontSize: is5x5 ? "0.62rem" : is4x4 ? "0.70rem" : "0.76rem",
+            fontSize: `var(--card-coord-font, ${is5x5 ? "0.62rem" : is4x4 ? "0.70rem" : "0.76rem"})`,
             fontWeight: 800,
             background: "var(--color-surface-raised)",
             color: "var(--color-ink-muted)",
@@ -193,13 +206,13 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
         }}
       >
         <div style={{ position: "relative" }}>
-          {renderAvatar(frontAvatarSize)}
+          {renderAvatar(frontAvatarSize, "--card-front-avatar")}
         </div>
         <div style={{ textAlign: "center", marginTop: "1px", width: "100%", overflow: "hidden" }}>
           <div
             style={{
               fontWeight: 800,
-              fontSize: is5x5 ? "0.70rem" : is4x4 ? "0.78rem" : "0.86rem",
+              fontSize: `var(--card-name-font, ${is5x5 ? "0.70rem" : is4x4 ? "0.78rem" : "0.86rem"})`,
               color: "var(--color-ink)",
               letterSpacing: "-0.01em",
               lineHeight: 1.15,
@@ -213,7 +226,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           </div>
           <div
             style={{
-              fontSize: is5x5 ? "0.54rem" : is4x4 ? "0.62rem" : "0.68rem",
+              fontSize: `var(--card-prof-font, ${is5x5 ? "0.54rem" : is4x4 ? "0.62rem" : "0.68rem"})`,
               color: "var(--color-ink-muted)",
               fontWeight: 600,
               whiteSpace: "nowrap",
@@ -240,7 +253,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
         display: "flex",
         flexDirection: "column",
         height: "100%",
-        padding: is5x5 ? "4px 5px" : is4x4 ? "5px 6px" : "7px 8px",
+        padding: `var(--card-padding, ${is5x5 ? "4px 5px" : is4x4 ? "5px 6px" : "7px 8px"})`,
         boxSizing: "border-box",
         background: statusBg,
         borderRadius: "var(--radius-card, 16px)",
@@ -264,7 +277,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
         {/* Coord badge with status accent border */}
         <span
           style={{
-            fontSize: is5x5 ? "0.60rem" : is4x4 ? "0.68rem" : "0.74rem",
+            fontSize: `var(--card-coord-font, ${is5x5 ? "0.60rem" : is4x4 ? "0.68rem" : "0.74rem"})`,
             fontWeight: 800,
             background: "var(--color-surface)",
             color: "var(--color-ink)",
@@ -278,14 +291,14 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
         </span>
 
         {/* Character Avatar at top-left next to coord */}
-        {renderAvatar(backAvatarSize, statusColor)}
+        {renderAvatar(backAvatarSize, "--card-back-avatar", statusColor)}
 
         {/* Character Name & Profession */}
         <div style={{ textAlign: "left", minWidth: 0, flex: 1, overflow: "hidden" }}>
           <div
             style={{
               fontWeight: 800,
-              fontSize: is5x5 ? "0.66rem" : is4x4 ? "0.74rem" : "0.80rem",
+              fontSize: `var(--card-name-font, ${is5x5 ? "0.66rem" : is4x4 ? "0.74rem" : "0.80rem"})`,
               color: "var(--color-ink)",
               lineHeight: 1.1,
               whiteSpace: "nowrap",
@@ -297,7 +310,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           </div>
           <div
             style={{
-              fontSize: is5x5 ? "0.50rem" : is4x4 ? "0.56rem" : "0.62rem",
+              fontSize: `var(--card-prof-font, ${is5x5 ? "0.50rem" : is4x4 ? "0.56rem" : "0.62rem"})`,
               color: "var(--color-ink-muted)",
               fontWeight: 600,
               whiteSpace: "nowrap",
@@ -316,14 +329,14 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           style={{
             flex: 1,
             minHeight: 0,
-            fontSize: is5x5 ? "0.62rem" : is4x4 ? "0.68rem" : "0.75rem",
-            lineHeight: is5x5 ? 1.25 : 1.35,
+            fontSize: `var(--card-clue-font, ${is5x5 ? "0.62rem" : is4x4 ? "0.68rem" : "0.75rem"})`,
+            lineHeight: `var(--card-clue-line-height, ${is5x5 ? 1.25 : 1.35})`,
             fontWeight: 600,
             color: isDimmedClue ? "var(--color-ink-muted)" : "var(--color-ink)",
             textDecoration: isDimmedClue ? "line-through" : "none",
             opacity: isDimmedClue ? 0.38 : 1,
             background: isDimmedClue ? "rgba(0,0,0,0.06)" : "var(--color-surface)",
-            padding: is5x5 ? "3px 5px" : is4x4 ? "5px 6px" : "6px 8px",
+            padding: `var(--card-clue-padding, ${is5x5 ? "3px 5px" : is4x4 ? "5px 6px" : "6px 8px"})`,
             borderRadius: is5x5 ? "6px" : "8px",
             border: "1px solid var(--color-line)",
             display: "flex",

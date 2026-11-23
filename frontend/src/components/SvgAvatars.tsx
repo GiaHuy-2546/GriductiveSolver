@@ -3,10 +3,10 @@ import React from "react";
 interface SvgAvatarProps {
   name: string;
   profession: string;
-  size?: number;
+  size?: number | string;
 }
 
-export const SvgAvatar: React.FC<SvgAvatarProps> = ({ name, profession, size = 64 }) => {
+export const SvgAvatar: React.FC<SvgAvatarProps> = ({ name, profession, size = "100%" }) => {
   const normName = name.toLowerCase().trim();
   const normProf = profession.toLowerCase().trim();
 

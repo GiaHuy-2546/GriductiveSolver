@@ -33,12 +33,12 @@ export const ClueList: React.FC<ClueListProps> = ({
         padding: "12px",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" }}>
-        <h3 style={{ fontSize: "0.92rem", fontWeight: 800, color: "var(--color-ink)", display: "flex", alignItems: "center", gap: "6px" }}>
+      <div className="clue-list-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" }}>
+        <h3 style={{ fontSize: "var(--clue-header-font, 0.92rem)", fontWeight: 800, color: "var(--color-ink)", display: "flex", alignItems: "center", gap: "6px" }}>
           <FileText size={16} color="var(--color-accent)" />
           {lang === "vi" ? "Hồ sơ manh mối đã mở" : "Active Evidence Clues"}
         </h3>
-        <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-ink-muted)" }}>
+        <span style={{ fontSize: "var(--clue-badge-font, 0.75rem)", fontWeight: 700, color: "var(--color-ink-muted)" }}>
           {clues.length} {lang === "vi" ? "manh mối" : "clues"}
         </span>
       </div>
@@ -63,12 +63,13 @@ export const ClueList: React.FC<ClueListProps> = ({
           return (
             <div
               key={clue.id}
+              className="clue-item-card"
               style={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: "10px",
-                padding: "10px 12px",
+                padding: "var(--clue-card-padding, 10px 12px)",
                 background: isHighlighted
                   ? "var(--color-highlight)"
                   : isDimmed
@@ -92,19 +93,27 @@ export const ClueList: React.FC<ClueListProps> = ({
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "3px" }}>
                   <span
+                    className="clue-source-coord"
                     style={{
-                      fontSize: "0.68rem",
+                      fontSize: "var(--clue-coord-font, 0.68rem)",
                       fontWeight: 800,
                       background: "var(--color-surface-raised)",
                       color: isDimmed ? "var(--color-ink-muted)" : "var(--color-accent)",
-                      padding: "1px 6px",
+                      padding: "var(--clue-coord-padding, 1px 6px)",
                       borderRadius: "var(--radius-chip)",
                       border: "1px solid var(--color-line)",
                     }}
                   >
                     {clue.source_coord}
                   </span>
-                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-ink-muted)" }}>
+                  <span
+                    className="clue-source-name"
+                    style={{
+                      fontSize: "var(--clue-name-font, 0.75rem)",
+                      fontWeight: 700,
+                      color: "var(--color-ink-muted)",
+                    }}
+                  >
                     {clue.source_name}
                   </span>
                   {isDimmed && (
@@ -127,11 +136,12 @@ export const ClueList: React.FC<ClueListProps> = ({
                   )}
                 </div>
                 <div
+                  className="clue-text"
                   style={{
-                    fontSize: "0.82rem",
+                    fontSize: "var(--clue-text-font, 0.82rem)",
                     fontWeight: 600,
                     color: "var(--color-ink)",
-                    lineHeight: 1.35,
+                    lineHeight: "var(--clue-text-lh, 1.35)",
                     textDecoration: isDimmed ? "line-through" : "none",
                   }}
                 >
