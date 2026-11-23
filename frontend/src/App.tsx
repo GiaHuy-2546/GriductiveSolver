@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { api, getSessionId, resetSessionId, API_BASE_URL } from "./api";
-import { CellData, GameState, SettingsConfig, HintResponse } from "./types";
+import { CellData, CompareResponse, GameState, SettingsConfig, HintResponse } from "./types";
 import { sound } from "./sound";
 import { useTimer } from "./hooks/useTimer";
 import { Header } from "./components/Header";
@@ -13,6 +13,7 @@ import { VerdictModal } from "./components/VerdictModal";
 import { MainMenu, LevelInfo } from "./components/MainMenu";
 import { FeedbackToast, ToastMessage } from "./components/FeedbackToast";
 import { HintModal } from "./components/HintModal";
+import { CompareModal } from "./components/CompareModal";
 import { ServerLoadingScreen } from "./components/ServerLoadingScreen";
 import { loadPlayedLevels, loadCompletedLevels, savePlayedLevel, saveCompletedLevel } from "./utils/progressStorage";
 import { getMentionedCharacters, renderHighlightedText } from "./utils/clueParser";
@@ -124,6 +125,11 @@ export function App() {
   // Modals & Feedback
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareData, setCompareData] = useState<CompareResponse | null>(null);
+  const [compareError, setCompareError] = useState<string | null>(null);
+  const [compareWaveMode, setCompareWaveMode] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [mobileTab, setMobileTab] = useState<"board" | "clues">("board");
 
@@ -497,6 +503,21 @@ export function App() {
     }
   };
 
+  // Compare 3 algorithms on current level
+  const runCompare = async (wave = compareWaveMode) => {
+    setIsCompareOpen(true);
+    setCompareLoading(true);
+    setCompareError(null);
+    try {
+      const resp = await api.compareAlgorithms(wave);
+      setCompareData(resp);
+    } catch (err: unknown) {
+      setCompareError(err instanceof Error ? err.message : "Không thể chạy so sánh thuật toán.");
+    } finally {
+      setCompareLoading(false);
+    }
+  };
+
   // Restart puzzle
   const handleRestart = async () => {
     sound.playClick();
@@ -705,6 +726,10 @@ export function App() {
             onHint={handleHint}
             isHintActive={Boolean(activeHintTarget)}
             onAutoSolve={handleAutoSolve}
+            onCompare={() => {
+              sound.playClick();
+              runCompare(compareWaveMode);
+            }}
             onRestart={handleRestart}
             isMarkMode={isMarkMode}
             onToggleMarkMode={() => setIsMarkMode(!isMarkMode)}
@@ -1059,6 +1084,22 @@ export function App() {
         allCells={gameState.cells}
         isOpen={isHintModalOpen}
         onClose={() => setIsHintModalOpen(false)}
+        lang={settings.language}
+      />
+
+      {/* Algorithm Comparison Modal */}
+      <CompareModal
+        isOpen={isCompareOpen}
+        isLoading={compareLoading}
+        data={compareData}
+        error={compareError}
+        waveMode={compareWaveMode}
+        onToggleWaveMode={(wave) => {
+          setCompareWaveMode(wave);
+          runCompare(wave);
+        }}
+        onRerun={() => runCompare(compareWaveMode)}
+        onClose={() => setIsCompareOpen(false)}
         lang={settings.language}
       />
 

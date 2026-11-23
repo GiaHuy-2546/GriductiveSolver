@@ -1,11 +1,13 @@
 """
-solver.py - Cầu nối CNF, bộ giải DPLL và suy diễn hệ quả (Phần 4.2, 4.3, 4.4)
-============================================================================
+solver.py - Cầu nối CNF, bộ giải DPLL / Vương Hạo và suy diễn hệ quả (Phần 4.2, 4.3, 4.4)
+=======================================================================================
 - Phần 4.2: các hàm tiện ích mã hóa CNF (bọc CNFEncoder): create_variable_map, clue_to_cnf, build_kb.
-- Phần 4.3: DPLL SAT solver (unit propagation, phát hiện xung đột, chọn biến tất định,
-  đệ quy + quay lui) kèm SolverStats (decisions, propagations, backtracks, runtime).
+- Phần 4.3:
+  + DPLL SAT solver (unit propagation, phát hiện xung đột, chọn biến tất định: min_var / moms,
+    đệ quy + quay lui) kèm SolverStats (decisions, propagations, backtracks, runtime).
+  + Thuật giải Vương Hạo (Wang's Algorithm / Sequent Calculus: chuyển vế phủ định, đóng nhánh, tách tuyển).
 - Phần 4.4: kiểm tra hệ quả logic (KB |= C_i / KB |= ~C_i) để phân loại ô thành
-  CRIMINAL / INNOCENT / UNKNOWN / INCONSISTENT, và lớp DPLLSolver dùng bởi Logic Agent.
+  CRIMINAL / INNOCENT / UNKNOWN / INCONSISTENT, và các lớp solver dùng bởi Logic Agent.
 """
 
 
@@ -257,6 +259,32 @@ def _dpll_recursive(
     )
 
 
+def _max_var_in_clauses(clauses: list[list[int]], num_vars: int) -> int:
+    """Xác định tổng số biến tối đa (bao gồm cả biến phụ nếu có trong clauses)."""
+    max_var = num_vars
+    for clause in clauses:
+        for lit in clause:
+            if abs(lit) > max_var:
+                max_var = abs(lit)
+    return max_var
+
+
+def _complete_assignment(partial: dict[int, bool], max_var: int) -> dict[int, bool]:
+    """Điền giá trị mặc định (False) cho các biến tự do chưa gán để tạo Complete Assignment."""
+    return {v: partial.get(v, False) for v in range(1, max_var + 1)}
+
+
+def _classify_from_sat_flags(sat_when_false: bool, sat_when_true: bool) -> Classification:
+    """Chuyển cặp cờ (KB & ~C_i SAT?, KB & C_i SAT?) thành Classification."""
+    if not sat_when_false and not sat_when_true:
+        return Classification.INCONSISTENT
+    if not sat_when_false:
+        return Classification.CRIMINAL
+    if not sat_when_true:
+        return Classification.INNOCENT
+    return Classification.UNKNOWN
+
+
 def dpll_solve(
     clauses: list[list[int]],
     num_vars: int,
@@ -271,6 +299,9 @@ def dpll_solve(
     5. Trả về SAT (kèm complete assignment) hoặc UNSAT
     6. Ghi nhận: decisions, propagations, backtracks, runtime
 
+    Ngoài ra hỗ trợ điều hướng sang:
+    - 'vuong_hao' / 'wang': Thuật giải Vương Hạo (Sequent Calculus).
+
     Returns:
         tuple[bool, Optional[dict[int, bool]], SolverStats]:
             - is_sat: True nếu SAT, False nếu UNSAT.
@@ -278,15 +309,13 @@ def dpll_solve(
                           hoặc None nếu UNSAT.
             - stats: đối tượng SolverStats chứa decisions, propagations, backtracks, runtime.
     """
+    if heuristic in ("vuong_hao", "wang"):
+        return vuong_hao_solve(clauses, num_vars)
+
     stats = SolverStats()
     start_time = time.perf_counter()
 
-    # Xác định tổng số biến (bao gồm cả biến phụ nếu có trong clauses)
-    max_var = num_vars
-    for clause in clauses:
-        for lit in clause:
-            if abs(lit) > max_var:
-                max_var = abs(lit)
+    max_var = _max_var_in_clauses(clauses, num_vars)
 
     is_sat, partial_assignment = _dpll_recursive(
         clauses=clauses,
@@ -298,14 +327,240 @@ def dpll_solve(
 
     complete_assignment: Optional[dict[int, bool]] = None
     if is_sat and partial_assignment is not None:
-        # Điền giá trị mặc định (False) cho các biến tự do chưa được gán để tạo Complete Assignment
-        complete_assignment = {
-            v: partial_assignment.get(v, False)
-            for v in range(1, max_var + 1)
-        }
+        complete_assignment = _complete_assignment(partial_assignment, max_var)
 
     stats.runtime = time.perf_counter() - start_time
     return is_sat, complete_assignment, stats
+
+
+# =============================================================================
+# THUẬT GIẢI VƯƠNG HẠO (WANG'S ALGORITHM / SEQUENT CALCULUS)
+# =============================================================================
+
+def _vuong_hao_reduce_sequent(
+    left_clauses: list[list[int]],
+    left_atoms: set[int],
+    right_atoms: set[int],
+    stats: SolverStats
+) -> tuple[bool, list[list[int]], set[int], set[int]]:
+    """
+    Áp dụng các quy tắc dẫn xuất Vương Hạo trên sequent (Gamma |- Delta):
+    - left_atoms  (Gamma): các biến đơn ở vế trái.
+    - right_atoms (Delta): các biến đơn ở vế phải (gồm các phủ định ở vế trái chuyển sang).
+    - left_clauses: các mệnh đề tuyển còn lại ở vế trái.
+
+    Trả về (is_closed, reduced_clauses, new_left, new_right):
+    - is_closed = True nếu nhánh hiện tại đóng (Axiom Gamma ∩ Delta != ∅ hoặc mệnh đề rỗng).
+    """
+    cur_left = set(left_atoms)
+    cur_right = set(right_atoms)
+    cur_clauses = left_clauses
+
+    if not cur_left.isdisjoint(cur_right):
+        return True, [], cur_left, cur_right
+    if any(len(c) == 0 for c in cur_clauses):
+        return True, [], cur_left, cur_right
+
+    while True:
+        changed = False
+        next_clauses: list[list[int]] = []
+
+        for clause in cur_clauses:
+            if len(clause) == 1:
+                lit = clause[0]
+                var = abs(lit)
+                if lit > 0:
+                    if var in cur_right:
+                        cur_left.add(var)
+                        stats.propagations += 1
+                        return True, [], cur_left, cur_right
+                    if var not in cur_left:
+                        cur_left.add(var)
+                        stats.propagations += 1
+                else:
+                    # Quy tắc ¬-Left: ¬v ở vế trái chuyển vế mất phủ định sang vế phải
+                    if var in cur_left:
+                        cur_right.add(var)
+                        stats.propagations += 1
+                        return True, [], cur_left, cur_right
+                    if var not in cur_right:
+                        cur_right.add(var)
+                        stats.propagations += 1
+                changed = True
+                continue
+
+            # Rút gọn mệnh đề tuyển dựa trên các biến đơn đã nằm ở 2 vế
+            satisfied = False
+            reduced: list[int] = []
+            clause_shrunk = False
+            for lit in clause:
+                var = abs(lit)
+                if (lit > 0 and var in cur_left) or (lit < 0 and var in cur_right):
+                    satisfied = True
+                    break
+                if (lit < 0 and var in cur_left) or (lit > 0 and var in cur_right):
+                    clause_shrunk = True
+                    continue
+                reduced.append(lit)
+
+            if satisfied:
+                changed = True
+                continue
+            if len(reduced) == 0:
+                return True, [], cur_left, cur_right
+            if clause_shrunk:
+                changed = True
+                next_clauses.append(reduced)
+            else:
+                next_clauses.append(clause)
+
+        cur_clauses = next_clauses
+        if not changed:
+            break
+
+    return False, cur_clauses, cur_left, cur_right
+
+
+def _vuong_hao_recursive(
+    left_clauses: list[list[int]],
+    left_atoms: set[int],
+    right_atoms: set[int],
+    num_vars: int,
+    stats: SolverStats,
+    heuristic: str = "min_var"
+) -> tuple[bool, Optional[tuple[set[int], set[int]]]]:
+    """
+    Đệ quy kiểm tra sequent (Gamma |- Delta) theo thuật giải Vương Hạo:
+    - Trả về (True, None) nếu mọi nhánh đều đóng (sequent được chứng minh).
+    - Trả về (False, (left_atoms, right_atoms)) nếu tồn tại nhánh mở (phản ví dụ).
+    """
+    closed, reduced_clauses, cur_left, cur_right = _vuong_hao_reduce_sequent(
+        left_clauses, left_atoms, right_atoms, stats
+    )
+    if closed:
+        return True, None
+
+    if len(reduced_clauses) == 0:
+        # Nhánh mở hoàn toàn -> tìm thấy phản ví dụ cho sequent
+        return False, (cur_left, cur_right)
+
+    # Xây dựng dict biến đã xác định ở 2 vế để chọn biến tách nhánh tất định
+    assigned = {v: True for v in cur_left}
+    for v in cur_right:
+        assigned[v] = False
+
+    var = select_unassigned_variable(reduced_clauses, assigned, num_vars, heuristic)
+    stats.decisions += 1
+
+    # Nhánh 1: đưa +var vào vế trái (Gamma)
+    closed_left, counter = _vuong_hao_recursive(
+        reduced_clauses,
+        cur_left | {var},
+        cur_right,
+        num_vars,
+        stats,
+        heuristic
+    )
+    if not closed_left:
+        return False, counter
+
+    # Nhánh 1 đã đóng -> tăng backtracks và kiểm tra nhánh 2: đưa ¬var sang vế phải (Delta)
+    stats.backtracks += 1
+    return _vuong_hao_recursive(
+        reduced_clauses,
+        cur_left,
+        cur_right | {var},
+        num_vars,
+        stats,
+        heuristic
+    )
+
+
+def vuong_hao_prove(
+    kb_clauses: list[list[int]],
+    target_literal: int,
+    num_vars: int,
+    heuristic: str = "min_var"
+) -> tuple[bool, Optional[dict[int, bool]], SolverStats]:
+    """
+    Chứng minh dòng dẫn xuất Vương Hạo: KB |- target_literal.
+    - Nếu target_literal > 0 (C_i): khởi tạo Delta = {C_i} ở vế phải.
+    - Nếu target_literal < 0 (~C_i): dùng ¬-Right chuyển C_i sang Gamma ở vế trái.
+
+    Returns:
+        (is_proved, counter_model, stats):
+        - is_proved = True nếu mọi nhánh đều đóng (KB |= target_literal).
+        - is_proved = False kèm phản ví dụ counter_model thỏa KB nhưng làm target_literal sai.
+    """
+    stats = SolverStats()
+    start_time = time.perf_counter()
+    max_var = max(_max_var_in_clauses(kb_clauses, num_vars), abs(target_literal))
+
+    if target_literal > 0:
+        init_left: set[int] = set()
+        init_right: set[int] = {target_literal}
+    else:
+        init_left = {abs(target_literal)}
+        init_right = set()
+
+    closed, counter_sets = _vuong_hao_recursive(
+        kb_clauses, init_left, init_right, max_var, stats, heuristic
+    )
+    counter_model: Optional[dict[int, bool]] = None
+    if not closed and counter_sets is not None:
+        c_left, _ = counter_sets
+        counter_model = {v: (v in c_left) for v in range(1, max_var + 1)}
+
+    stats.runtime = time.perf_counter() - start_time
+    return closed, counter_model, stats
+
+
+def vuong_hao_solve(
+    clauses: list[list[int]],
+    num_vars: int,
+    heuristic: str = "min_var"
+) -> tuple[bool, Optional[dict[int, bool]], SolverStats]:
+    """
+    Kiểm tra tính thỏa được (SAT/UNSAT) của tập mệnh đề bằng thuật giải Vương Hạo:
+    Kiểm tra dòng dẫn xuất (clauses |- ∅).
+    - Nếu không đóng được (tồn tại nhánh mở) -> SAT kèm nghiệm từ nhánh mở.
+    - Nếu đóng mọi nhánh -> UNSAT.
+    """
+    stats = SolverStats()
+    start_time = time.perf_counter()
+    max_var = _max_var_in_clauses(clauses, num_vars)
+
+    closed, counter_sets = _vuong_hao_recursive(
+        clauses, set(), set(), max_var, stats, heuristic
+    )
+    if closed:
+        stats.runtime = time.perf_counter() - start_time
+        return False, None, stats
+
+    assignment: dict[int, bool] = {}
+    if counter_sets is not None:
+        c_left, _ = counter_sets
+        assignment = {v: (v in c_left) for v in range(1, max_var + 1)}
+    else:
+        assignment = _complete_assignment({}, max_var)
+
+    stats.runtime = time.perf_counter() - start_time
+    return True, assignment, stats
+
+
+wang_solve = vuong_hao_solve
+
+
+def vuong_hao_entailment(
+    kb_clauses: list[list[int]],
+    num_vars: int,
+    target_var: int,
+    heuristic: str = "min_var"
+) -> Classification:
+    """Kiểm tra hệ quả logic KB |- C_i và KB |- ~C_i trực tiếp bằng thuật giải Vương Hạo."""
+    proved_criminal, _, _ = vuong_hao_prove(kb_clauses, target_var, num_vars, heuristic=heuristic)
+    proved_innocent, _, _ = vuong_hao_prove(kb_clauses, -target_var, num_vars, heuristic=heuristic)
+    return _classify_from_sat_flags(not proved_criminal, not proved_innocent)
 
 
 def var_assignment_to_coord_assignment(
@@ -335,24 +590,16 @@ def check_entailment(
     - Cả 2 đều SAT                         --> Classification.UNKNOWN
     - KB vô nghiệm                         --> Classification.INCONSISTENT
     """
+    if heuristic in ("vuong_hao", "wang"):
+        return vuong_hao_entailment(kb_clauses, num_vars, target_var)
+
     # Kiểm tra KB & ~C_i (giả sử target_var là Innocent / False)
     sat_when_false, _, _ = dpll_solve(kb_clauses + [[-target_var]], num_vars, heuristic=heuristic)
 
     # Kiểm tra KB & C_i (giả sử target_var là Criminal / True)
     sat_when_true, _, _ = dpll_solve(kb_clauses + [[target_var]], num_vars, heuristic=heuristic)
 
-    if not sat_when_false and not sat_when_true:
-        # Cả 2 nhánh đều UNSAT -> Bản thân KB đã mâu thuẫn (vô nghiệm)
-        return Classification.INCONSISTENT
-    if not sat_when_false:
-        # KB & ~C_i là UNSAT -> KB |= C_i (bắt buộc là CRIMINAL)
-        return Classification.CRIMINAL
-    if not sat_when_true:
-        # KB & C_i là UNSAT -> KB |= ~C_i (bắt buộc là INNOCENT)
-        return Classification.INNOCENT
-
-    # Cả hai trường hợp đều SAT -> Chưa đủ cơ sở kết luận
-    return Classification.UNKNOWN
+    return _classify_from_sat_flags(sat_when_false, sat_when_true)
 
 
 def check_coord_entailment_detailed(
@@ -374,24 +621,25 @@ def check_coord_entailment_detailed(
 
     total_stats = SolverStats()
 
-    sat_when_false, _, stats_false = dpll_solve(
-        kb_clauses + [[-target_var]], num_vars, heuristic=heuristic
-    )
-    total_stats.merge(stats_false)
-
-    sat_when_true, _, stats_true = dpll_solve(
-        kb_clauses + [[target_var]], num_vars, heuristic=heuristic
-    )
-    total_stats.merge(stats_true)
-
-    if not sat_when_false and not sat_when_true:
-        cls = Classification.INCONSISTENT
-    elif not sat_when_false:
-        cls = Classification.CRIMINAL
-    elif not sat_when_true:
-        cls = Classification.INNOCENT
+    if heuristic in ("vuong_hao", "wang"):
+        proved_criminal, _, stats_false = vuong_hao_prove(kb_clauses, target_var, num_vars)
+        proved_innocent, _, stats_true = vuong_hao_prove(kb_clauses, -target_var, num_vars)
+        total_stats.merge(stats_false)
+        total_stats.merge(stats_true)
+        sat_when_false = not proved_criminal
+        sat_when_true = not proved_innocent
     else:
-        cls = Classification.UNKNOWN
+        sat_when_false, _, stats_false = dpll_solve(
+            kb_clauses + [[-target_var]], num_vars, heuristic=heuristic
+        )
+        total_stats.merge(stats_false)
+
+        sat_when_true, _, stats_true = dpll_solve(
+            kb_clauses + [[target_var]], num_vars, heuristic=heuristic
+        )
+        total_stats.merge(stats_true)
+
+    cls = _classify_from_sat_flags(sat_when_false, sat_when_true)
     return cls, total_stats, sat_when_false, sat_when_true
 
 
@@ -484,3 +732,10 @@ class DPLLSolver:
         self.sat_calls += 2
         self.cumulative_stats.merge(step_stats)
         return classification, step_stats
+
+
+class VuongHaoSolver(DPLLSolver):
+    """Bộ giải sử dụng thuật giải Vương Hạo (Wang's Sequent Calculus)."""
+
+    def __init__(self, encoder: Optional[CNFEncoder] = None):
+        super().__init__(encoder=encoder, heuristic="vuong_hao")

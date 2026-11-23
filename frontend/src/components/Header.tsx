@@ -13,6 +13,7 @@ import {
   MoreVertical,
   X,
   ChevronLeft,
+  BarChart2,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -26,6 +27,7 @@ interface HeaderProps {
   onHint: () => void;
   isHintActive?: boolean;
   onAutoSolve: () => void;
+  onCompare?: () => void;
   onRestart: () => void;
   isMarkMode?: boolean;
   onToggleMarkMode?: () => void;
@@ -47,6 +49,7 @@ export const Header: React.FC<HeaderProps> = ({
   onHint,
   isHintActive = false,
   onAutoSolve,
+  onCompare,
   onRestart,
   isMarkMode = false,
   onToggleMarkMode,
@@ -272,6 +275,33 @@ export const Header: React.FC<HeaderProps> = ({
           <Play size={16} />
         </button>
 
+        {/* Compare algorithms button */}
+        {onCompare && (
+          <button
+            type="button"
+            onClick={onCompare}
+            disabled={isBusy}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "5px",
+              background: "var(--color-surface-raised)",
+              border: "1px solid var(--color-line)",
+              padding: "var(--header-btn-padding, 6px 10px)",
+              borderRadius: "var(--radius-control)",
+              fontSize: "var(--header-btn-font, 0.8rem)",
+              fontWeight: 700,
+              color: "var(--color-ink)",
+            }}
+            title={lang === "vi" ? "So sánh DPLL & Vương Hạo" : "Compare DPLL & Wang"}
+          >
+            <BarChart2 size={16} color="var(--color-accent)" />
+            <span style={{ fontSize: "var(--header-btn-font, 0.78rem)" }}>
+              {lang === "vi" ? "So sánh" : "Compare"}
+            </span>
+          </button>
+        )}
+
         {/* Restart button */}
         <button
           type="button"
@@ -451,6 +481,33 @@ export const Header: React.FC<HeaderProps> = ({
               <Play size={16} />
               <span>{lang === "vi" ? "Tự động giải" : "Auto Solve"}</span>
             </button>
+
+            {/* Compare Algorithms */}
+            {onCompare && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  onCompare();
+                }}
+                disabled={isBusy}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  padding: "10px 12px",
+                  borderRadius: "var(--radius-control)",
+                  color: "var(--color-ink)",
+                  fontWeight: 700,
+                  fontSize: "0.85rem",
+                  textAlign: "left",
+                  width: "100%",
+                }}
+              >
+                <BarChart2 size={16} color="var(--color-accent)" />
+                <span>{lang === "vi" ? "So sánh thuật toán" : "Compare Algorithms"}</span>
+              </button>
+            )}
 
             {/* Restart Puzzle */}
             <button

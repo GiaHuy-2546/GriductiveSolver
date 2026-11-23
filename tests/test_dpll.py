@@ -10,9 +10,16 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.Components.components import Classification
-from solver import check_entailment, dpll_solve
+from solver import (
+    VuongHaoSolver,
+    check_entailment,
+    dpll_solve,
+    vuong_hao_entailment,
+    vuong_hao_prove,
+    vuong_hao_solve,
+)
 
-HEURISTICS = ["min_var", "moms"]
+HEURISTICS = ["min_var", "moms", "vuong_hao"]
 
 
 def satisfies(clauses, assignment):
@@ -89,3 +96,52 @@ def test_stats_are_recorded():
     # cần rẽ nhánh + quay lui: mọi tổ hợp 2 biến bị cấm đủ 4 mệnh đề, nhưng nhánh đầu cần thử
     sat, _, s = dpll_solve([[1, 2], [-1, 2], [1, -2], [-1, -2]], 2)
     assert not sat and s.decisions > 0 and s.backtracks > 0
+
+
+def test_vuong_hao_direct_sequent_prove_and_entailment():
+    # Kiểm chứng định lý Vương Hạo: (1 -> 2) ^ (2 -> 3) ^ 1 |- 3
+    kb = [[-1, 2], [-2, 3], [1]]
+    proved, counter, stats = vuong_hao_prove(kb, 3, 3)
+    assert proved and counter is None and stats.propagations > 0
+
+    # Không suy ra được ~3 (với KB chỉ có (1 v 2) ^ (-1 v 2)) -> trả về phản ví dụ làm C_1 sai
+    kb2 = [[1, 2], [-1, 2]]
+    proved_1, counter_1, _ = vuong_hao_prove(kb2, 1, 2)
+    assert not proved_1 and counter_1 is not None
+    assert satisfies(kb2, counter_1) and counter_1[1] is False
+
+    sat, assign, _ = vuong_hao_solve(kb2, 2)
+    assert sat and satisfies(kb2, assign)
+    assert vuong_hao_entailment(kb2, 2, 2) == Classification.CRIMINAL
+    assert vuong_hao_entailment(kb2, 2, 1) == Classification.UNKNOWN
+    assert vuong_hao_entailment([[1], [-1]], 2, 2) == Classification.INCONSISTENT
+
+
+def test_solver_wrapper_classes_solve_sample_puzzle():
+    from game import GameEngine, get_sample_3x3_puzzle
+
+    engine = GameEngine(get_sample_3x3_puzzle(), heuristic="vuong_hao")
+    run = engine.auto_solve_with_trace()
+    assert run.stop_reason.value == "SOLVED" and engine.is_game_won()
+
+    assert VuongHaoSolver().heuristic == "vuong_hao"
+
+
+def test_compare_algorithms_metrics_and_consistency():
+    from game import GameEngine, get_sample_3x3_puzzle
+
+    engine = GameEngine(get_sample_3x3_puzzle())
+    comparison = engine.compare_algorithms()
+    assert comparison["consistent_verdicts"] is True
+    assert len(comparison["results"]) == 2
+    names = [r["algorithm_name"] for r in comparison["results"]]
+    assert names == ["DPLL", "Vương Hạo"]
+    for r in comparison["results"]:
+        assert r["solved"] is True
+        assert r["deduction_steps"] == 8
+        assert r["total_runtime_ms"] >= 0
+        assert r["peak_memory_kb"] >= 0
+        assert r["total_operations"] == r["decisions"] + r["propagations"] + r["backtracks"]
+        assert r["sat_calls"] > 0
+    # Đảm bảo bàn cờ gốc không bị thay đổi trạng thái
+    assert not engine.is_game_won()

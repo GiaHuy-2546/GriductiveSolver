@@ -171,8 +171,8 @@ def run_benchmark_suite(
 
 def main():
     parser = argparse.ArgumentParser(description="Griductive Benchmark & Experiments Runner (Section 4.5)")
-    parser.add_argument("--heuristic", choices=["min_var", "moms", "all"], default="min_var",
-                        help="Variable selection heuristic to benchmark (default: min_var)")
+    parser.add_argument("--heuristic", choices=["min_var", "moms", "vuong_hao", "all"], default="min_var",
+                        help="Solver algorithm / variable selection heuristic to benchmark (default: min_var)")
     parser.add_argument("--mode", choices=["step", "wave", "all"], default="step",
                         help="Deduction mode: step (one by one) or wave (batch) (default: step)")
     parser.add_argument("--timeout", type=float, default=30.0,
@@ -198,18 +198,23 @@ def main():
         res_wave = run_benchmark_suite(all_puzzles, heuristic="min_var", wave_mode=True, timeout=args.timeout)
         export_to_csv(res_wave, "mode_wave.csv")
 
+        # 4. Vuong Hao (Wang's Algorithm)
+        res_vh = run_benchmark_suite(all_puzzles, heuristic="vuong_hao", wave_mode=False, timeout=args.timeout)
+        export_to_csv(res_vh, "algo_vuong_hao.csv")
+
         # Combine all for comprehensive analysis
-        all_results = res_base + res_moms + res_wave
+        all_results = res_base + res_moms + res_wave + res_vh
         export_to_csv(all_results, "all_comparisons.csv")
         print("\n[SUCCESS] Đã chạy xong và lưu kết quả vào thư mục: experiments/results/")
         print("  - experiments/results/baseline_step.csv")
         print("  - experiments/results/heuristic_moms.csv")
         print("  - experiments/results/mode_wave.csv")
+        print("  - experiments/results/algo_vuong_hao.csv")
         print("  - experiments/results/all_comparisons.csv")
         return
 
     # Single configuration run
-    heuristics = ["min_var", "moms"] if args.heuristic == "all" else [args.heuristic]
+    heuristics = ["min_var", "moms", "vuong_hao"] if args.heuristic == "all" else [args.heuristic]
     modes = [False, True] if args.mode == "all" else [args.mode == "wave"]
 
     collected = []

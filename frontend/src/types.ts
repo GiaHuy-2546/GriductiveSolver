@@ -61,6 +61,53 @@ export interface AutoSolveResponse {
   state: GameState;
 }
 
+export interface AlgorithmMetrics {
+  algorithm: string;
+  algorithm_name: string;
+  puzzle_id: string;
+  puzzle_name: string;
+  size: number;
+  mode: "step" | "wave";
+  solved: boolean;
+  solved_count: number;
+  total_cells: number;
+  primary_vars: number;
+  aux_vars: number;
+  initial_clauses: number;
+  final_clauses: number;
+  avg_clauses: number;
+  sat_calls: number;
+  decisions: number;
+  propagations: number;
+  backtracks: number;
+  total_operations: number;
+  avg_ops_per_query: number;
+  dpll_runtime: number;
+  solver_runtime_ms: number;
+  total_runtime: number;
+  total_runtime_ms: number;
+  peak_memory_kb: number;
+  allocated_memory_kb: number;
+  deduction_steps: number;
+  reveal_waves: number;
+  stop_reason: string;
+}
+
+export interface CompareResponse {
+  session_id?: string;
+  puzzle_id: string;
+  puzzle_name: string;
+  size: number;
+  mode: "step" | "wave";
+  consistent_verdicts: boolean;
+  summary: {
+    fastest_solver: string | null;
+    lowest_memory: string | null;
+    fewest_operations: string | null;
+  };
+  results: AlgorithmMetrics[];
+}
+
 export type Language = "vi" | "en";
 
 export interface SettingsConfig {

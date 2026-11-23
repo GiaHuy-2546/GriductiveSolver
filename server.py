@@ -6,10 +6,13 @@ Players do NOT conflict or share state; each has their own isolated session ID.
 Includes multi-level support (3x3, 4x4, 5x5) and CORS configuration.
 """
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Header, Response, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
+import asyncio
+import threading
 import time
 import uuid
 import os
@@ -18,10 +21,23 @@ from game import GameEngine, Status
 from backend.Components.components import StopReason
 import puzzles
 
+_shutdown_event = threading.Event()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    _shutdown_event.clear()
+    try:
+        yield
+    finally:
+        _shutdown_event.set()
+
+
 app = FastAPI(
     title="Griductive Solver API",
     description="Backend API for the Griductive Deduction Game with Multi-session support",
-    version="1.2.0"
+    version="1.2.0",
+    lifespan=lifespan,
 )
 
 # Configure CORS to allow any origin (localhost, Vercel, etc.) and expose X-Session-ID
@@ -297,6 +313,44 @@ def classify(session: GameSession = Depends(get_or_create_session)):
     }
 
 
+@app.get("/api/compare")
+async def compare_algorithms(
+    wave_mode: bool = Query(False),
+    session: GameSession = Depends(get_or_create_session)
+):
+    """Runs DPLL and Vuong Hao side-by-side in a daemon thread so Ctrl+C shutdown is never blocked."""
+    session.touch()
+    puzzle_snapshot = session.puzzle_data
+    done = threading.Event()
+    box: dict[str, object] = {"result": None, "error": None}
+
+    def worker():
+        try:
+            temp_engine = GameEngine(puzzle_snapshot)
+            box["result"] = temp_engine.compare_algorithms(wave_mode=wave_mode)
+        except Exception as exc:
+            box["error"] = exc
+        finally:
+            done.set()
+
+    thread = threading.Thread(target=worker, daemon=True)
+    thread.start()
+
+    while not done.is_set():
+        if _shutdown_event.is_set():
+            raise HTTPException(status_code=503, detail="Server is shutting down.")
+        await asyncio.sleep(0.05)
+
+    if box["error"] is not None:
+        raise HTTPException(status_code=500, detail=str(box["error"]))
+
+    comparison = box["result"]
+    return {
+        "session_id": session.session_id,
+        **comparison,
+    }
+
+
 @app.post("/api/restart")
 def restart(session: GameSession = Depends(get_or_create_session)):
     """Restarts the puzzle in the player's private session to initial state."""
@@ -347,4 +401,11 @@ def new_session(
 if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", 8000))
-    uvicorn.run("server:app", host="0.0.0.0", port=port, reload=True)
+    use_reload = os.environ.get("UVICORN_RELOAD", "0") == "1"
+    uvicorn.run(
+        "server:app",
+        host="0.0.0.0",
+        port=port,
+        reload=use_reload,
+        timeout_graceful_shutdown=1,
+    )

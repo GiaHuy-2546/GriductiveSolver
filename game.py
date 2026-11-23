@@ -10,6 +10,7 @@ game.py - Game Engine (Phần 4.1) và Logic Agent (Phần 4.4) của Griductive
 """
 
 import time
+import tracemalloc
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 import solver
@@ -109,16 +110,57 @@ class LogicAgent:
     def classify_all(self) -> dict[str, Classification]:
         """
         Phân loại mọi ô úp: CRIMINAL / INNOCENT / UNKNOWN (hoặc INCONSISTENT nếu KB mâu thuẫn).
-        Nếu một ô báo INCONSISTENT thì KB vô nghiệm -> dừng sớm, mọi ô đều INCONSISTENT.
+        Tối ưu:
+        - Xây dựng KB_t một lần duy nhất cho toàn bộ lượt phân loại.
+        - Lưu các nghiệm (witness models) tìm được trong quá trình giải để bỏ qua
+          các nhánh đã biết chắc là SAT, giúp giảm mạnh số lần gọi SAT solver.
         """
         result: dict[str, Classification] = {}
         hidden = self.hidden_coords()
         self.last_flags = {}
+        if not hidden:
+            return result
+
+        kb_clauses, kb_info = self.encoder.build_kb(self.revealed_clues, self.proved_statuses)
+        num_vars = kb_info["num_primary_vars"] + kb_info.get("num_aux_vars", 0)
+        heuristic = self.dpll.heuristic
+        witness_models: list[dict[int, bool]] = []
+
         for coord in hidden:
-            cls = self.query_status(coord)
+            target_var = self.encoder.coord_to_var[coord]
+
+            # Kiểm tra xem các nghiệm KB đã biết có chứng minh sẵn nhánh nào là SAT không
+            sat_when_false: Optional[bool] = True if any(not m.get(target_var, False) for m in witness_models) else None
+            sat_when_true: Optional[bool] = True if any(m.get(target_var, False) for m in witness_models) else None
+
+            if sat_when_false is None:
+                sat_f, assign_f, stats_f = solver.dpll_solve(
+                    kb_clauses + [[-target_var]], num_vars, heuristic=heuristic
+                )
+                self.dpll.sat_calls += 1
+                self.dpll.cumulative_stats.merge(stats_f)
+                sat_when_false = sat_f
+                if sat_f and assign_f is not None:
+                    witness_models.append(assign_f)
+                    if sat_when_true is None and assign_f.get(target_var, False):
+                        sat_when_true = True
+
+            if sat_when_true is None:
+                sat_t, assign_t, stats_t = solver.dpll_solve(
+                    kb_clauses + [[target_var]], num_vars, heuristic=heuristic
+                )
+                self.dpll.sat_calls += 1
+                self.dpll.cumulative_stats.merge(stats_t)
+                sat_when_true = sat_t
+                if sat_t and assign_t is not None:
+                    witness_models.append(assign_t)
+
+            self.last_flags[coord] = (bool(sat_when_false), bool(sat_when_true))
+            cls = solver._classify_from_sat_flags(bool(sat_when_false), bool(sat_when_true))
             if cls == Classification.INCONSISTENT:
                 return {c: Classification.INCONSISTENT for c in hidden}
             result[coord] = cls
+
         return result
 
     @staticmethod
@@ -202,12 +244,13 @@ class LogicAgent:
             return None
         return detail["coord"], detail["status"], detail["reason"]
 
-    def run(self, reveal_fn: RevealFn, wave_mode: bool = False) -> RunResult:
+    def run(self, reveal_fn: RevealFn, wave_mode: bool = False, skip_explain: bool = False) -> RunResult:
         """
         Vòng suy diễn của agent (Mục 4.4): phân loại mọi ô úp, lấy ô bị ép buộc, nhờ Game Engine
         lật thẻ (reveal_fn), ghi trace từng bước, lặp đến khi xong / kẹt / mâu thuẫn.
         - step mode: mỗi vòng xử lý 1 ô đầu tiên (row-major).
         - wave mode: mỗi vòng xử lý tất cả ô đang bị ép buộc.
+        - skip_explain: bỏ qua bước tìm tập clue tối thiểu (dùng khi benchmark đo tốc độ thuần).
         """
         result = RunResult()
         result.clause_counts.append(self.kb_size())
@@ -232,7 +275,7 @@ class LogicAgent:
             flags = dict(self.last_flags)
             batch = forced if wave_mode else forced[:1]
             for coord, status in batch:
-                support = self.explain(coord, status)
+                support = [] if skip_explain else self.explain(coord, status)
                 kb_before = self.kb_size()
                 verdict, msg, new_clue = reveal_fn(coord, status)
                 result.messages.append(msg)
@@ -390,27 +433,53 @@ class GameEngine:
 
     def solve_with_metrics(self, heuristic: str = "min_var", wave_mode: bool = False) -> dict:
         """
-        Chạy giải tự động và thu thập đầy đủ 6 nhóm chỉ số thực nghiệm (Mục 4.5):
-        1. Số biến chính và biến phụ (primary_vars, aux_vars)
-        2. Số mệnh đề CNF (initial_clauses, final_clauses, avg_clauses)
-        3. Số lần gọi bộ giải SAT (sat_calls)
-        4. Số lần rẽ nhánh, lan truyền đơn vị, và quay lui (decisions, propagations, backtracks)
-        5. Số bước suy diễn (deduction_steps) hoặc số đợt lật bài (reveal_waves)
-        6. Thời gian chạy (runtime)
+        Chạy giải tự động và thu thập đầy đủ các nhóm chỉ số thực nghiệm (Mục 4.5 + so sánh thuật toán):
+        1. Thời gian (solver_runtime_ms, total_runtime_ms, dpll_runtime, total_runtime)
+        2. Bộ nhớ (peak_memory_kb, allocated_memory_kb) đo bằng tracemalloc
+        3. Số bước & truy vấn (deduction_steps, reveal_waves, sat_calls)
+        4. Thao tác nội tại (decisions, propagations, backtracks, total_operations, avg_ops_per_query)
+        5. Quy mô KB (primary_vars, aux_vars, initial_clauses, final_clauses, avg_clauses)
         """
+        # Bước 1: Đo thời gian thuần (không bật tracemalloc để tránh làm chậm gấp 3-4x)
         self.load_puzzle(self.puzzle_data, heuristic=heuristic)
         start_time = time.perf_counter()
+        run = self.logic_agent.run(self._reveal, wave_mode=wave_mode, skip_explain=True)
+        total_runtime = time.perf_counter() - start_time
 
-
-        run = self.logic_agent.run(self._reveal, wave_mode=wave_mode)
         step_count = len(run.steps)
         wave_count = run.waves
         clause_counts = run.clause_counts
-
-        total_runtime = time.perf_counter() - start_time
         dpll_stats = self.logic_agent.dpll.cumulative_stats
+        sat_calls = self.logic_agent.dpll.sat_calls
+        total_ops = dpll_stats.decisions + dpll_stats.propagations + dpll_stats.backtracks
+        avg_ops = round(total_ops / sat_calls, 2) if sat_calls > 0 else 0.0
+
+        # Bước 2: Đo bộ nhớ tiêu thụ đỉnh trên lượt phân loại KB ban đầu bằng tracemalloc
+        mem_probe = GameEngine(self.puzzle_data, heuristic=heuristic)
+        was_tracing = tracemalloc.is_tracing()
+        if not was_tracing:
+            tracemalloc.start()
+        else:
+            tracemalloc.reset_peak()
+        mem_before, _ = tracemalloc.get_traced_memory()
+        mem_probe.logic_agent.classify_all()
+        mem_after, peak_mem = tracemalloc.get_traced_memory()
+        if not was_tracing:
+            tracemalloc.stop()
+
+        peak_kb = round(max(0, peak_mem - mem_before) / 1024.0, 2) if was_tracing else round(peak_mem / 1024.0, 2)
+        alloc_kb = round(max(0, mem_after - mem_before) / 1024.0, 2)
+
+        algo_labels = {
+            "min_var": "DPLL",
+            "moms": "DPLL (MOMS)",
+            "vuong_hao": "Vương Hạo",
+            "wang": "Vương Hạo",
+        }
 
         return {
+            "algorithm": heuristic,
+            "algorithm_name": algo_labels.get(heuristic, heuristic),
             "puzzle_id": self.puzzle_data.get("id", "unknown"),
             "puzzle_name": self.puzzle_data.get("name", "unknown"),
             "size": self.puzzle_data.get("size", self.board.size),
@@ -424,15 +493,60 @@ class GameEngine:
             "initial_clauses": clause_counts[0],
             "final_clauses": clause_counts[-1],
             "avg_clauses": round(sum(clause_counts) / len(clause_counts), 2),
-            "sat_calls": self.logic_agent.dpll.sat_calls,
+            "sat_calls": sat_calls,
             "decisions": dpll_stats.decisions,
             "propagations": dpll_stats.propagations,
             "backtracks": dpll_stats.backtracks,
-            "dpll_runtime": round(dpll_stats.runtime, 4),
-            "total_runtime": round(total_runtime, 4),
+            "total_operations": total_ops,
+            "avg_ops_per_query": avg_ops,
+            "dpll_runtime": round(dpll_stats.runtime, 6),
+            "solver_runtime_ms": round(dpll_stats.runtime * 1000.0, 3),
+            "total_runtime": round(total_runtime, 6),
+            "total_runtime_ms": round(total_runtime * 1000.0, 3),
+            "peak_memory_kb": peak_kb,
+            "allocated_memory_kb": alloc_kb,
             "deduction_steps": step_count,
             "reveal_waves": wave_count,
-            "stop_reason": run.stop_reason.value
+            "stop_reason": run.stop_reason.value,
+            "verdict_sequence": [(t.coord, t.conclusion.value) for t in run.steps],
+        }
+
+    def compare_algorithms(
+        self,
+        wave_mode: bool = False,
+        algorithms: Optional[list[str]] = None
+    ) -> dict:
+        """
+        Chạy so sánh DPLL và Thuật giải Vương Hạo trên cùng puzzle hiện tại.
+        Thực thi trên các GameEngine độc lập để không ảnh hưởng bàn cờ đang chơi.
+        """
+        targets = algorithms or ["min_var", "vuong_hao"]
+        results: list[dict] = []
+        sequences: list[list[tuple[str, str]]] = []
+
+        for algo in targets:
+            clone = GameEngine(self.puzzle_data, heuristic=algo)
+            metrics = clone.solve_with_metrics(heuristic=algo, wave_mode=wave_mode)
+            sequences.append(metrics.pop("verdict_sequence", []))
+            results.append(metrics)
+
+        consistent = len({tuple(seq) for seq in sequences}) <= 1 and all(r["solved"] for r in results)
+        fastest = min(results, key=lambda r: r["total_runtime_ms"]) if results else None
+        lowest_mem = min(results, key=lambda r: r["peak_memory_kb"]) if results else None
+        fewest_ops = min(results, key=lambda r: r["total_operations"]) if results else None
+
+        return {
+            "puzzle_id": self.puzzle_data.get("id", "sample"),
+            "puzzle_name": self.puzzle_data.get("name", "Griductive Puzzle"),
+            "size": self.board.size,
+            "mode": "wave" if wave_mode else "step",
+            "consistent_verdicts": consistent,
+            "summary": {
+                "fastest_solver": fastest["algorithm_name"] if fastest else None,
+                "lowest_memory": lowest_mem["algorithm_name"] if lowest_mem else None,
+                "fewest_operations": fewest_ops["algorithm_name"] if fewest_ops else None,
+            },
+            "results": results,
         }
 
     def get_highlight_cells(self, coord: str) -> list[str]:

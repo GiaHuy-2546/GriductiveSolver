@@ -1,4 +1,4 @@
-import { AutoSolveResponse, GameState, HintResponse, VerdictResponse } from "./types";
+import { AutoSolveResponse, CompareResponse, GameState, HintResponse, VerdictResponse } from "./types";
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 const BASE_URL = API_BASE_URL;
@@ -123,6 +123,13 @@ export const api = {
       headers: getHeaders(),
     });
     return handleResponse<AutoSolveResponse>(res);
+  },
+
+  async compareAlgorithms(waveMode = false): Promise<CompareResponse> {
+    const res = await fetch(`${BASE_URL}/api/compare?wave_mode=${waveMode}`, {
+      headers: getHeaders(),
+    });
+    return handleResponse<CompareResponse>(res);
   },
 
   async restartGame(): Promise<{ message: string; state: GameState }> {

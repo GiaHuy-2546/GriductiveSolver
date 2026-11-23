@@ -2,7 +2,7 @@
 main.py - Demo dòng lệnh của Griductive Solver (Phần 4.1 - 4.4)
 ==============================================================
 Cách chạy:
-    python main.py [level_id | sample] [--wave] [--heuristic min_var|moms]
+    python main.py [level_id | sample] [--wave] [--heuristic min_var|moms|vuong_hao] [--compare]
 Ví dụ:
     python main.py                      # level_1_3x3
     python main.py level_3_5x5 --wave   # giải theo từng đợt lật bài
@@ -54,16 +54,59 @@ def opposite(status: Status) -> Status:
     return Status.INNOCENT if status == Status.CRIMINAL else Status.CRIMINAL
 
 
+def print_comparison_table(comparison: dict):
+    """In bảng so sánh DPLL và Thuật giải Vương Hạo trên cùng một bài toán."""
+    results = comparison["results"]
+    print(f"\n=== SO SÁNH THUẬT TOÁN: {comparison['puzzle_name']} ({comparison['size']}x{comparison['size']}) "
+          f"| mode={comparison['mode']} ===")
+    header = f"{'Tiêu chí':<32}" + "".join(f"{r['algorithm_name']:>15}" for r in results)
+    print(header)
+    print("-" * len(header))
+
+    rows = [
+        ("Trạng thái dừng", lambda r: r["stop_reason"]),
+        ("Số bước suy diễn (steps)", lambda r: str(r["deduction_steps"])),
+        ("Số đợt lật bài (waves)", lambda r: str(r["reveal_waves"])),
+        ("Số lần gọi SAT (queries)", lambda r: str(r["sat_calls"])),
+        ("Thời gian tổng (ms)", lambda r: f"{r['total_runtime_ms']:.3f}"),
+        ("Thời gian solver thuần (ms)", lambda r: f"{r['solver_runtime_ms']:.3f}"),
+        ("Bộ nhớ đỉnh (KB)", lambda r: f"{r['peak_memory_kb']:.2f}"),
+        ("Bộ nhớ cấp phát ròng (KB)", lambda r: f"{r['allocated_memory_kb']:.2f}"),
+        ("Decisions / Tách nhánh", lambda r: str(r["decisions"])),
+        ("Propagations / Chuyển vế", lambda r: str(r["propagations"])),
+        ("Backtracks / Đóng nhánh", lambda r: str(r["backtracks"])),
+        ("Tổng thao tác nội tại", lambda r: str(r["total_operations"])),
+        ("Thao tác TB / mỗi truy vấn", lambda r: f"{r['avg_ops_per_query']:.2f}"),
+        ("Số biến (chính / phụ)", lambda r: f"{r['primary_vars']} / {r['aux_vars']}"),
+        ("Mệnh đề CNF (đầu / cuối)", lambda r: f"{r['initial_clauses']} / {r['final_clauses']}"),
+    ]
+    for label, fmt in rows:
+        print(f"{label:<32}" + "".join(f"{fmt(r):>15}" for r in results))
+
+    print("-" * len(header))
+    s = comparison["summary"]
+    print(f"Nhanh nhất        : {s['fastest_solver']}")
+    print(f"Ít bộ nhớ nhất    : {s['lowest_memory']}")
+    print(f"Ít thao tác nhất  : {s['fewest_operations']}")
+    print(f"Đồng nhất đáp án  : {'CÓ' if comparison['consistent_verdicts'] else 'KHÔNG'}")
+
+
 def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Griductive Solver - demo dòng lệnh")
     parser.add_argument("level", nargs="?", default="level_1_3x3")
     parser.add_argument("--wave", action="store_true", help="Lật tất cả ô bị ép buộc trong mỗi đợt")
-    parser.add_argument("--heuristic", choices=["min_var", "moms"], default="min_var")
+    parser.add_argument("--heuristic", choices=["min_var", "moms", "vuong_hao"], default="min_var")
+    parser.add_argument("--compare", action="store_true", help="So sánh DPLL và Vương Hạo trên bài toán")
     args = parser.parse_args(argv)
 
     puzzle = load_puzzle_data(args.level)
+    if args.compare:
+        engine = GameEngine(puzzle)
+        comparison = engine.compare_algorithms(wave_mode=args.wave)
+        print_comparison_table(comparison)
+        return 0 if comparison["consistent_verdicts"] else 1
     engine = GameEngine(puzzle, heuristic=args.heuristic)
     agent = engine.logic_agent
     name = puzzle.get("name", args.level)
