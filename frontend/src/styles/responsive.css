@@ -157,17 +157,17 @@
     max-width: min(calc(100vw - 440px), calc((100dvh - 96px) * 1.34), 1080px) !important;
     gap: 14px !important;
     --board-gap: 14px;
-    --card-front-avatar: 68px;
+    --card-front-avatar: 56px;
     --card-back-avatar: 22px;
-    --card-name-font: 1.12rem;
-    --card-prof-font: 0.88rem;
-    --card-coord-font: 0.92rem;
+    --card-name-font: 1.08rem;
+    --card-prof-font: 0.84rem;
+    --card-coord-font: 0.76rem;
     --card-back-coord-font: 0.62rem;
     --card-back-name-font: 0.78rem;
     --card-back-prof-font: 0.64rem;
     --card-clue-font: 0.96rem;
     --card-clue-line-height: 1.40;
-    --card-padding: 10px 12px;
+    --card-padding: 8px 10px;
     --card-clue-padding: 8px 12px;
   }
 
@@ -176,17 +176,17 @@
     max-width: min(calc(100vw - 440px), calc((100dvh - 96px) * 1.42), 1260px) !important;
     gap: 10px !important;
     --board-gap: 10px;
-    --card-front-avatar: 56px;
+    --card-front-avatar: 46px;
     --card-back-avatar: 18px;
-    --card-name-font: 1.00rem;
-    --card-prof-font: 0.80rem;
-    --card-coord-font: 0.84rem;
+    --card-name-font: 0.96rem;
+    --card-prof-font: 0.74rem;
+    --card-coord-font: 0.72rem;
     --card-back-coord-font: 0.58rem;
     --card-back-name-font: 0.72rem;
     --card-back-prof-font: 0.58rem;
     --card-clue-font: 0.84rem;
     --card-clue-line-height: 1.34;
-    --card-padding: 7px 9px;
+    --card-padding: 6px 8px;
     --card-clue-padding: 6px 10px;
   }
 
@@ -195,17 +195,17 @@
     max-width: min(calc(100vw - 440px), calc((100dvh - 96px) * 1.50), 1400px) !important;
     gap: 8px !important;
     --board-gap: 8px;
-    --card-front-avatar: 46px;
+    --card-front-avatar: 36px;
     --card-back-avatar: 16px;
-    --card-name-font: 0.90rem;
-    --card-prof-font: 0.72rem;
-    --card-coord-font: 0.78rem;
+    --card-name-font: 0.84rem;
+    --card-prof-font: 0.66rem;
+    --card-coord-font: 0.68rem;
     --card-back-coord-font: 0.54rem;
     --card-back-name-font: 0.66rem;
     --card-back-prof-font: 0.54rem;
     --card-clue-font: 0.76rem;
     --card-clue-line-height: 1.28;
-    --card-padding: 5px 6px;
+    --card-padding: 4px 6px;
     --card-clue-padding: 4px 7px;
   }
 }
@@ -241,8 +241,8 @@
   .board-grid[data-size="3"] {
     --card-clue-font: 1.02rem;
     --card-clue-line-height: 1.42;
-    --card-name-font: 1.18rem;
-    --card-front-avatar: 76px;
+    --card-name-font: 1.14rem;
+    --card-front-avatar: 64px;
     --card-back-avatar: 24px;
     --card-back-coord-font: 0.66rem;
     --card-back-name-font: 0.82rem;
@@ -252,8 +252,8 @@
   .board-grid[data-size="4"] {
     --card-clue-font: 0.88rem;
     --card-clue-line-height: 1.36;
-    --card-name-font: 1.06rem;
-    --card-front-avatar: 62px;
+    --card-name-font: 1.02rem;
+    --card-front-avatar: 52px;
     --card-back-avatar: 20px;
     --card-back-coord-font: 0.60rem;
     --card-back-name-font: 0.76rem;
@@ -263,8 +263,8 @@
   .board-grid[data-size="5"] {
     --card-clue-font: 0.80rem;
     --card-clue-line-height: 1.30;
-    --card-name-font: 0.96rem;
-    --card-front-avatar: 50px;
+    --card-name-font: 0.88rem;
+    --card-front-avatar: 40px;
     --card-back-avatar: 18px;
     --card-back-coord-font: 0.56rem;
     --card-back-name-font: 0.70rem;

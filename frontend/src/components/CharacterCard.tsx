@@ -175,24 +175,34 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     >
       {renderMarkBadge()}
 
-      {/* Top row: Coord badge only */}
-      <div style={{ display: "flex", alignItems: "center", marginBottom: is5x5 ? "1px" : "3px" }}>
+      {/* Top absolute coord badge: placed in top-left corner without taking vertical layout space */}
+      <div
+        style={{
+          position: "absolute",
+          top: is5x5 ? "3px" : "5px",
+          left: is5x5 ? "4px" : "6px",
+          zIndex: 2,
+          pointerEvents: "none",
+        }}
+      >
         <span
           style={{
-            fontSize: `var(--card-coord-font, ${is5x5 ? "0.62rem" : is4x4 ? "0.70rem" : "0.76rem"})`,
+            fontSize: `var(--card-coord-font, ${is5x5 ? "0.60rem" : is4x4 ? "0.66rem" : "0.72rem"})`,
             fontWeight: 800,
             background: "var(--color-surface-raised)",
             color: "var(--color-ink-muted)",
-            padding: is5x5 ? "1px 4px" : "1.5px 5px",
+            padding: is5x5 ? "0.5px 3.5px" : "1.5px 4.5px",
             borderRadius: "var(--radius-chip)",
             border: "1px solid var(--color-line)",
+            lineHeight: 1.1,
+            display: "inline-block",
           }}
         >
           {cell.coord}
         </span>
       </div>
 
-      {/* Center avatar & info (takes all available vertical space with plenty of room) */}
+      {/* Center avatar & info (shifted upwards so character profession is clearly visible within card) */}
       <div
         style={{
           flex: 1,
@@ -201,14 +211,14 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          gap: is5x5 ? "2px" : "4px",
+          paddingTop: is5x5 ? "2px" : "4px",
           width: "100%",
         }}
       >
-        <div style={{ position: "relative" }}>
+        <div style={{ position: "relative", marginBottom: is5x5 ? "2px" : "3px" }}>
           {renderAvatar(frontAvatarSize, "--card-front-avatar")}
         </div>
-        <div style={{ textAlign: "center", marginTop: "1px", width: "100%", overflow: "hidden" }}>
+        <div style={{ textAlign: "center", width: "100%", overflow: "hidden", flexShrink: 0 }}>
           <div
             style={{
               fontWeight: 800,
@@ -229,6 +239,8 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
               fontSize: `var(--card-prof-font, ${is5x5 ? "0.54rem" : is4x4 ? "0.62rem" : "0.68rem"})`,
               color: "var(--color-ink-muted)",
               fontWeight: 600,
+              lineHeight: 1.15,
+              marginTop: "1px",
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
