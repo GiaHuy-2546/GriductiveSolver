@@ -12,6 +12,7 @@ Full clue coverage:
 All puzzles are guaranteed to be 100% solvable without guessing.
 """
 
+import copy
 import sys
 import os
 
@@ -21,7 +22,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from backend.Components.components import Status
-from puzzles import get_level_1_3x3, get_level_2_4x4, get_level_3_5x5
+from puzzles import get_level_1_3x3, get_level_2_4x4, get_level_3_5x5, ALL_LEVELS
 
 # =============================================================================
 # 3x3 PUZZLES (5 PUZZLES)
@@ -142,7 +143,7 @@ def get_p3x3_05():
             {"coord": "C2", "character": {"name": "Phi", "profession": "Farmer"}, "status": "INNOCENT", "initially_revealed": False,
              "clue": {"id": "C_C2", "type": "AT_LEAST", "params": {"k": 2}, "region": ("row", 3), "description": "Hàng 3 có ít nhất 2 Criminal."}},
             {"coord": "A3", "character": {"name": "Giang", "profession": "Lawyer"}, "status": "INNOCENT", "initially_revealed": False,
-             "clue": {"id": "C_A3", "type": "SAME", "params": {}, "region": ("cells", ["A3", "Dũng"]), "description": "Giang và Dũng cùng trạng thái."}},
+             "clue": {"id": "C_A3", "type": "SAME", "params": {}, "region": ("cells", ["A3", "A2"]), "description": "Giang và Dũng cùng trạng thái."}},
             {"coord": "B3", "character": {"name": "Huy", "profession": "Astronaut"}, "status": "CRIMINAL", "initially_revealed": False,
              "clue": {"id": "C_B3", "type": "MAJORITY", "params": {"status": Status.CRIMINAL}, "region": ("col", "B"), "description": "Cột B có đa số là Criminal."}},
             {"coord": "C3", "character": {"name": "Im", "profession": "Guard"}, "status": "CRIMINAL", "initially_revealed": False,
@@ -254,5 +255,22 @@ BENCHMARK_PUZZLES = [
 
 
 def get_all_benchmark_puzzles() -> list[dict]:
-    """Returns all 12 verified solvable benchmark puzzles."""
-    return BENCHMARK_PUZZLES
+    """Returns a fresh deep-copy of all 12 verified solvable benchmark puzzles."""
+    return copy.deepcopy(BENCHMARK_PUZZLES)
+
+
+def get_puzzles_by_suite(suite: str = "benchmark") -> list[dict]:
+    """
+    Returns puzzle list according to the chosen suite:
+    - 'benchmark': 12 standard benchmark puzzles (Section 4.5 baseline: 5x 3x3, 5x 4x4, 2x 5x5)
+    - 'levels': all official game levels from puzzles.py
+    - 'all': both benchmark puzzles and official levels
+    """
+    if suite == "benchmark":
+        return get_all_benchmark_puzzles()
+    elif suite == "levels":
+        return copy.deepcopy(ALL_LEVELS)
+    elif suite == "all":
+        return get_all_benchmark_puzzles() + copy.deepcopy(ALL_LEVELS)
+    else:
+        raise ValueError(f"Unknown puzzle suite: {suite}. Choose from 'benchmark', 'levels', 'all'.")

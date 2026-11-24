@@ -78,8 +78,12 @@ GriductiveSolver/
 │   │   └── App.tsx           # Luồng ứng dụng chính
 │   └── vercel.json           # Cấu hình rewrite cho Vercel SPA
 ├── game.py                   # GameEngine (Phần 4.1) & LogicAgent: phân loại, trace, lý do dừng (Phần 4.4)
-├── solver.py                 # Thuật toán giải SAT DPLL, heuristic chọn biến & suy diễn hệ quả
+├── solver.py                 # Thuật toán giải SAT DPLL, Vương Hạo, heuristic chọn biến & suy diễn hệ quả
 ├── level_check.py            # Kiểm tra màn chơi: hợp lệ, đáp án duy nhất, giải được không đoán mò
+├── experiments/              # Bộ thực nghiệm & Benchmark tự động (Phần 4.5)
+│   ├── benchmark_puzzles.py  # 12 câu đố benchmark chuẩn (5x 3x3, 5x 4x4, 2x 5x5 stress cases)
+│   ├── run_experiments.py    # Runner thực nghiệm đo 6 nhóm chỉ số và ma trận so sánh
+│   └── results/              # Kết quả thực nghiệm (.csv)
 ├── tests/                    # pytest: encoder, DPLL, Logic Agent, kiểm tra tham số clue
 ├── puzzles.py                # Thư viện câu đố đa cấp độ (3x3, 4x4, 5x5) đã kiểm chứng
 ├── server.py                 # FastAPI Web Server REST API
@@ -138,7 +142,41 @@ python -m pytest tests -q
   bị ép buộc, ghi `StepTrace` (clue dùng, 2 truy vấn SAT, verdict, clue mới) và trả `StopReason`:
   `SOLVED` / `STUCK` / `CONTRADICTION`. Hint chỉ ra đúng tập clue tối thiểu giúp suy ra ô đó.
 - **API bổ sung:** `/api/auto-solve` trả thêm `trace`, `stop_reason`; `/api/hint` trả thêm `clue_ids`,
-  `highlight_cells`; `GET /api/classify` trả phân loại mọi ô úp.
+  `highlight_cells`; `GET /api/classify` trả phân loại mọi ô úp; `/api/compare` so sánh DPLL và Vương Hạo.
+
+---
+
+## 📊 Thực nghiệm & Đánh giá Hệ thống (Phần 4.5)
+
+Hệ thống cung cấp bộ đo kiểm tự động đánh giá toàn diện trên 12 câu đố chuẩn hóa (5 câu 3x3, 5 câu 4x4, 2 câu 5x5 stress tests) và hỗ trợ mở rộng sang toàn bộ màn chơi chính thức:
+
+```bash
+# Chạy toàn bộ ma trận so sánh (DPLL min_var, DPLL MOMs, Vương Hạo, Step vs Wave mode):
+python experiments/run_experiments.py --all-comparisons
+
+# Chạy một cấu hình cụ thể:
+python experiments/run_experiments.py --algorithm vuong_hao --mode step
+python experiments/run_experiments.py --algorithm moms --mode wave
+
+# Chạy trên toàn bộ màn chơi chính thức (Level 1..24):
+python experiments/run_experiments.py --suite levels --all-comparisons
+```
+
+### 6 Nhóm chỉ số bắt buộc được thu thập:
+1. **Số biến mệnh đề:** Biến chính (`primary_vars`), biến phụ (`aux_vars`) và tổng số biến (`total_vars`).
+2. **Số mệnh đề CNF:** Ban đầu (`initial_clauses`), kết thúc (`final_clauses`) và trung bình (`avg_clauses`).
+3. **Số lần gọi SAT solver:** `sat_calls` (được tối ưu hóa mạnh mẽ nhờ cơ chế *Witness Model Caching*).
+4. **Thao tác nội tại:** Phân nhánh (`decisions`), lan truyền đơn vị (`propagations`), quay lui (`backtracks`).
+5. **Động lực suy diễn:** Số bước suy diễn (`deduction_steps`) và số đợt lật thẻ (`reveal_waves`).
+6. **Thời gian thực thi:** Thời gian DPLL/Solver (`solver_runtime_ms`) và tổng thời gian logic (`total_runtime_ms`).
+
+Kết quả xuất tự động ra thư mục `experiments/results/`:
+- `baseline_step.csv`: Cấu hình cơ sở (DPLL min_var + step-by-step).
+- `heuristic_moms.csv`: Heuristic chọn biến MOMs.
+- `mode_wave.csv`: Chế độ lật bài theo đợt (reveal waves).
+- `algo_vuong_hao.csv`: Thuật giải Vương Hạo (Wang's algorithm / Sequent Calculus).
+- `algo_vuong_hao_wave.csv`: Thuật giải Vương Hạo chế độ đợt.
+- `all_comparisons.csv`: Hợp nhất toàn bộ ma trận so sánh.
 
 ---
 

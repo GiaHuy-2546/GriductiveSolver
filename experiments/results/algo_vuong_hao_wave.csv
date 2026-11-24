@@ -1,0 +1,13 @@
+puzzle_id,puzzle_name,size,total_cells,algorithm,algorithm_name,heuristic,mode,status,solved,solved_count,stop_reason,primary_vars,aux_vars,total_vars,initial_clauses,final_clauses,avg_clauses,sat_calls,decisions,propagations,backtracks,total_operations,avg_ops_per_query,deduction_steps,reveal_waves,dpll_runtime,solver_runtime_ms,total_runtime,total_runtime_ms,peak_memory_kb,allocated_memory_kb,error
+p3x3_01,3x3-01: Chuẩn mực,3,9,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,9,SOLVED,9,0,9,5,43,29.4,38,2,210,0,212,5.58,8,4,0.000576,0.576,0.0011,1.1,4.62,0.33,
+p3x3_02,3x3-02: Ràng buộc tối thiểu (AT_LEAST),3,9,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,9,SOLVED,9,0,9,4,30,18.62,50,8,281,0,289,5.78,8,7,0.000691,0.691,0.001605,1.605,4.49,0.27,
+p3x3_03,3x3-03: Kéo theo logic (IMPLIES),3,9,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,9,SOLVED,9,0,9,2,26,14.89,60,0,309,0,309,5.15,8,8,0.000404,0.404,0.000906,0.906,4.6,0.27,
+p3x3_04,3x3-04: Chiếm đa số (MAJORITY),3,9,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,9,SOLVED,9,0,9,5,30,19.83,41,0,231,0,231,5.63,8,5,0.000622,0.622,0.001484,1.484,4.62,0.33,
+p3x3_05,3x3-05: Toàn diện mọi Clue,3,9,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,9,SOLVED,9,0,9,5,30,17.2,40,0,216,0,216,5.4,8,4,0.000327,0.327,0.000773,0.773,4.62,0.33,
+p4x4_01,4x4-01: Khu phố 16 người,4,16,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,16,SOLVED,16,0,16,8,77,41.67,79,0,681,0,681,8.62,15,5,0.001311,1.311,0.002407,2.407,10.37,0.52,
+p4x4_02,"4x4-02: Mạng lưới Hàng xóm (AT_LEAST, AT_MOST)",4,16,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,16,SOLVED,16,0,16,8,84,48.0,78,27,692,0,719,9.22,15,5,0.001811,1.811,0.003186,3.186,10.37,0.52,
+p4x4_03,4x4-03: Chuỗi suy luận IMPLIES,4,16,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,16,SOLVED,16,0,16,8,76,41.33,79,0,681,0,681,8.62,15,5,0.001622,1.622,0.003066,3.066,10.37,0.52,
+p4x4_04,4x4-04: Đa số Hàng Cột (MAJORITY),4,16,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,16,SOLVED,16,0,16,8,75,40.67,79,0,681,0,681,8.62,15,5,0.001282,1.282,0.002368,2.368,10.37,0.52,
+p4x4_05,4x4-05: Mạng lưới Phức hợp Toàn diện,4,16,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,16,SOLVED,16,0,16,8,83,47.17,78,27,692,0,719,9.22,15,5,0.00174,1.74,0.003148,3.148,10.37,0.52,
+p5x5_01,5x5-01: Đường chéo Đại án (25 ô),5,25,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,25,SOLVED,25,0,25,12,146,77.86,134,0,1690,0,1690,12.61,24,6,0.003957,3.957,0.00643,6.43,28.55,2.0,
+p5x5_02,5x5-02: Ma trận Chịu tải (Stress Test 25 ô),5,25,vuong_hao,Vương Hạo,vuong_hao,wave,SOLVED,True,25,SOLVED,25,0,25,12,152,91.0,128,0,1647,0,1647,12.87,24,6,0.004564,4.564,0.007709,7.709,28.55,2.0,
