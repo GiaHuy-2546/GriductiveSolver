@@ -1,4 +1,4 @@
-import { AutoSolveResponse, CompareResponse, GameState, HintResponse, VerdictResponse } from "./types";
+import { AutoSolveResponse, ClassifyResponse, CompareResponse, GameState, HintResponse, VerdictResponse } from "./types";
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 const BASE_URL = API_BASE_URL;
@@ -123,6 +123,14 @@ export const api = {
       headers: getHeaders(),
     });
     return handleResponse<AutoSolveResponse>(res);
+  },
+
+  /** Read-only: classifies every face-down cell from public knowledge (CRIMINAL / INNOCENT / UNKNOWN). */
+  async classify(): Promise<ClassifyResponse> {
+    const res = await fetch(`${BASE_URL}/api/classify`, {
+      headers: getHeaders(),
+    });
+    return handleResponse<ClassifyResponse>(res);
   },
 
   async compareAlgorithms(waveMode = false): Promise<CompareResponse> {

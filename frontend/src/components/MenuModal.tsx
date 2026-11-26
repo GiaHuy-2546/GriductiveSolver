@@ -108,7 +108,32 @@ export const MenuModal: React.FC<MenuModalProps> = ({ isOpen, onClose, lang }) =
           </div>
         </div>
 
-        {/* Section 3: Keyboard shortcuts */}
+        {/* Section 3: Hint evidence board & algorithm demo */}
+        <h3 style={{ fontSize: "0.95rem", fontWeight: 800, marginBottom: "8px" }}>
+          {lang === "vi" ? "Gợi ý, Demo và So sánh:" : "Hint, Demo and Compare:"}
+        </h3>
+        <ul style={{ margin: "0 0 18px", paddingLeft: "18px", fontSize: "0.82rem", lineHeight: 1.55 }}>
+          <li>
+            <strong>{lang === "vi" ? "Gợi ý" : "Hint"}:</strong>{" "}
+            {lang === "vi"
+              ? "các thẻ không liên quan mờ đi; manh mối dùng để chứng minh được ghim (khung đỏ) và nối dây đỏ tới nhân vật đã bị ép buộc (khung xanh). Bấm vào ghim hoặc thẻ xanh để kết luận, bấm Gợi ý lần nữa để xem giải thích, bấm ra ngoài hoặc Esc để tắt."
+              : "unrelated cards fade; the clues that prove the move are pinned (red frame) and tied with red string to the forced character (green frame). Click the pin or green card to conclude, press Hint again for the explanation, click elsewhere or Esc to dismiss."}
+          </li>
+          <li>
+            <strong>Demo:</strong>{" "}
+            {lang === "vi"
+              ? "Logic Agent tự chơi từng bước trên bàn cờ của bạn: phân loại mọi ô úp (⊨ C, ⊨ I, ?), chỉ ra truy vấn SAT bị UNSAT và tập clue tối tiểu, rồi gửi verdict. Có chế độ từng bước / theo đợt, tốc độ, tạm dừng và trace suy diễn."
+              : "the Logic Agent plays your board step by step: it classifies every face-down card (⊨ C, ⊨ I, ?), shows the UNSAT query and the minimal clue set, then submits the verdict. Step / wave modes, speed, pause and a deduction trace."}
+          </li>
+          <li>
+            <strong>{lang === "vi" ? "So sánh" : "Compare"}:</strong>{" "}
+            {lang === "vi"
+              ? "đo DPLL và Vương Hạo trên bản sao của màn hiện tại, lặp 1/3/5 lần và báo trung vị."
+              : "benchmarks DPLL and Wang on a copy of the current puzzle, 1/3/5 runs, median reported."}
+          </li>
+        </ul>
+
+        {/* Section 4: Keyboard shortcuts */}
         <h3 style={{ fontSize: "0.95rem", fontWeight: 800, marginBottom: "8px" }}>
           {lang === "vi" ? "Phím tắt hỗ trợ:" : "Keyboard Shortcuts:"}
         </h3>
@@ -117,6 +142,8 @@ export const MenuModal: React.FC<MenuModalProps> = ({ isOpen, onClose, lang }) =
           <div><kbd style={{ background: "var(--color-surface-raised)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--color-line)" }}>I</kbd> : Phán đoán INNOCENT</div>
           <div><kbd style={{ background: "var(--color-surface-raised)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--color-line)" }}>H</kbd> : Xin Gợi ý (Hint)</div>
           <div><kbd style={{ background: "var(--color-surface-raised)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--color-line)" }}>Esc</kbd> : Bỏ chọn / Đóng bảng</div>
+          <div><kbd style={{ background: "var(--color-surface-raised)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--color-line)" }}>N</kbd> / <kbd style={{ background: "var(--color-surface-raised)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--color-line)" }}>→</kbd> : {lang === "vi" ? "Demo: bước tiếp" : "Demo: next step"}</div>
+          <div><kbd style={{ background: "var(--color-surface-raised)", padding: "2px 6px", borderRadius: "4px", border: "1px solid var(--color-line)" }}>P</kbd> : {lang === "vi" ? "Demo: chạy / dừng" : "Demo: play / pause"}</div>
         </div>
       </div>
     </div>

@@ -171,3 +171,61 @@
     filter: brightness(1);
   }
 }
+
+/* ==========================================================================
+   Evidence focus (Hint & algorithm demo)
+   Unrelated cards fade back, proof cards come forward.
+   ========================================================================== */
+.flip-card[data-focus] {
+  transition: opacity 260ms ease, filter 260ms ease, transform var(--dur-press) ease;
+}
+
+.flip-card[data-focus="dim"] {
+  opacity: 0.32;
+  filter: grayscale(0.85) blur(0.4px);
+}
+
+.flip-card[data-focus="region"] {
+  opacity: 0.72;
+  filter: grayscale(0.35);
+}
+.flip-card[data-focus="region"] .flip-card__face {
+  border-style: dashed !important;
+  border-color: var(--color-highlight-border) !important;
+}
+
+/* Evidence card: the clue that proves the verdict (yellow paper, red frame) */
+.flip-card[data-focus="evidence"] {
+  z-index: 6;
+}
+.flip-card[data-focus="evidence"] .flip-card__face {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 3px #dc2626, 0 6px 0 3px #facc15, 0 0 18px rgba(250, 204, 21, 0.55) !important;
+}
+
+/* Target card: the character whose verdict can be proved now */
+.flip-card[data-focus="target"] {
+  z-index: 7;
+  animation: focus-target-breathe 1.8s ease-in-out infinite;
+}
+.flip-card[data-focus="target"] .flip-card__face {
+  border-color: #22c55e !important;
+  box-shadow: 0 0 0 4px #22c55e, 0 0 22px rgba(34, 197, 94, 0.6), var(--shadow-card) !important;
+}
+
+@keyframes focus-target-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
+}
+
+:root[data-reduced-motion="true"] .flip-card[data-focus="target"] {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip-card[data-focus="target"] {
+    animation: none;
+  }
+  .flip-card[data-focus] {
+    transition: none;
+  }
+}

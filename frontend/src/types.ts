@@ -45,6 +45,8 @@ export interface VerdictResponse {
   state: GameState;
 }
 
+export type StopReason = "SOLVED" | "STUCK" | "CONTRADICTION";
+
 export interface HintResponse {
   has_hint: boolean;
   coord?: string;
@@ -52,6 +54,24 @@ export interface HintResponse {
   status?: CharacterStatus;
   reason?: string;
   message?: string;
+  /** Minimal set of revealed clue ids that entails the hinted verdict (backend `explain`). */
+  clue_ids?: string[];
+  /** Cells referenced by those clues. */
+  highlight_cells?: string[];
+  /** Present when there is no hint: why the agent cannot continue. */
+  stop_reason?: StopReason;
+}
+
+/** One entry of the Logic Agent deduction trace (backend `StepTrace.to_dict`). */
+export interface TraceStep {
+  step: number;
+  wave: number;
+  coord: string;
+  conclusion: CharacterStatus;
+  clues_used: { id: string; description: string }[];
+  queries: { query: string; result: "SAT" | "UNSAT" }[];
+  kb_clauses: number;
+  new_clue: { id: string; description: string } | null;
 }
 
 export interface AutoSolveResponse {
@@ -59,6 +79,15 @@ export interface AutoSolveResponse {
   steps: string[];
   is_won: boolean;
   state: GameState;
+  trace?: TraceStep[];
+  stop_reason?: StopReason;
+}
+
+export type Classification = "CRIMINAL" | "INNOCENT" | "UNKNOWN" | "INCONSISTENT";
+
+export interface ClassifyResponse {
+  classification: Record<string, Classification>;
+  stop_reason: StopReason | null;
 }
 
 export interface AlgorithmMetrics {

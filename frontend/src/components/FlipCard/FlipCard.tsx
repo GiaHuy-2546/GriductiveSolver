@@ -1,6 +1,15 @@
 import React from "react";
 import "./FlipCard.css";
 
+/**
+ * Role of a card while the board is in "evidence focus" (hint or algorithm demo):
+ * - target:   the cell whose verdict is being proved
+ * - evidence: a revealed card whose clue is part of the proof
+ * - region:   a cell referenced (counted) by one of those clues
+ * - dim:      unrelated, pushed into the background
+ */
+export type FocusRole = "target" | "evidence" | "region" | "dim";
+
 interface FlipCardProps {
   isFlipped: boolean;
   isFlipping?: boolean;
@@ -11,6 +20,8 @@ interface FlipCardProps {
   isRejected?: boolean;
   isPulsing?: boolean;
   isHintTarget?: boolean;
+  focusRole?: FocusRole;
+  coord?: string;
   markColor?: "red" | "green" | "yellow" | "blue" | "purple";
   status?: "CRIMINAL" | "INNOCENT" | null;
   onClick?: (e: React.MouseEvent) => void;
@@ -34,6 +45,8 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   isRejected = false,
   isPulsing = false,
   isHintTarget = false,
+  focusRole,
+  coord,
   markColor,
   status,
   onClick,
@@ -71,6 +84,9 @@ export const FlipCard: React.FC<FlipCardProps> = ({
       data-rejected={isRejected}
       data-pulsing={isPulsing}
       data-hint={isHintTarget || undefined}
+      data-focus={focusRole || undefined}
+      data-coord={coord || undefined}
+      data-hint-keep={focusRole === "target" ? "true" : undefined}
       data-mark={markColor || undefined}
       data-status={status || undefined}
       onClick={onClick}

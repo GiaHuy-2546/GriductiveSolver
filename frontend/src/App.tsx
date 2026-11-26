@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { api, getSessionId, resetSessionId, API_BASE_URL } from "./api";
-import { CellData, CompareResponse, GameState, SettingsConfig, HintResponse } from "./types";
+import { CellData, CharacterStatus, CompareResponse, GameState, SettingsConfig, HintResponse, StopReason } from "./types";
 import { sound } from "./sound";
 import { useTimer } from "./hooks/useTimer";
 import { Header } from "./components/Header";
@@ -15,9 +15,14 @@ import { FeedbackToast, ToastMessage } from "./components/FeedbackToast";
 import { HintModal } from "./components/HintModal";
 import { CompareModal } from "./components/CompareModal";
 import { ServerLoadingScreen } from "./components/ServerLoadingScreen";
+import { EvidenceOverlay } from "./components/EvidenceOverlay";
+import { HintFocusBar, HintSideCard } from "./components/HintFocus";
+import { DemoControls, DemoPanel } from "./components/DemoPanel";
+import { FocusRole } from "./components/FlipCard/FlipCard";
+import { useDeductionDemo } from "./hooks/useDeductionDemo";
 import { loadPlayedLevels, loadCompletedLevels, savePlayedLevel, saveCompletedLevel } from "./utils/progressStorage";
 import { getMentionedCharacters, renderHighlightedText } from "./utils/clueParser";
-import { AlertCircle, RefreshCw, Trophy, ArrowRight, Eye, Grid, FileText, Check } from "lucide-react";
+import { AlertCircle, RefreshCw, Trophy, ArrowRight, Eye, Grid, FileText, Check, X as XIcon } from "lucide-react";
 
 export const DEFAULT_LEVELS: LevelInfo[] = [
   {
@@ -127,9 +132,15 @@ export function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [compareLoading, setCompareLoading] = useState(false);
-  const [compareData, setCompareData] = useState<CompareResponse | null>(null);
+  const [compareRuns, setCompareRuns] = useState<CompareResponse[]>([]);
   const [compareError, setCompareError] = useState<string | null>(null);
   const [compareWaveMode, setCompareWaveMode] = useState(false);
+  const [compareRepeat, setCompareRepeat] = useState(3);
+  const [compareProgress, setCompareProgress] = useState<{ done: number; total: number } | null>(null);
+  const compareTokenRef = useRef(0);
+
+  // Board grid element: cards inside carry data-coord, used to anchor pins and strings
+  const gridRef = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [mobileTab, setMobileTab] = useState<"board" | "clues">("board");
 
@@ -185,6 +196,20 @@ export function App() {
       }, duration);
     }
   }, []);
+
+  // Step-by-step Logic Agent demo (drives the real backend: classify -> hint -> verdict)
+  const demo = useDeductionDemo({
+    onState: (state) => setGameState(state),
+    onReveal: (coord) => {
+      sound.playCardFlip();
+      setFlippingCoords((prev) => [...prev, coord]);
+      setTimeout(() => setFlippingCoords((prev) => prev.filter((c) => c !== coord)), 650);
+    },
+    onFinish: (reason: StopReason) => {
+      if (reason === "SOLVED") sound.playWin();
+      else sound.playReject();
+    },
+  });
 
   // Fetch game state and levels from backend, verifying connection before opening menu
   const loadInitialData = useCallback(async () => {
@@ -245,6 +270,7 @@ export function App() {
   // Select level
   const handleSelectLevel = async (levelId: string) => {
     sound.playClick();
+    if (demo.active) demo.stop();
     const updated = savePlayedLevel(levelId);
     setPlayedLevels(new Set(updated));
     try {
@@ -326,10 +352,17 @@ export function App() {
 
   // Cell click handler
   const handleCellClick = (cell: CellData, e?: React.MouseEvent) => {
-    // If a hint frame is active on board, dismiss it on any card click
+    // The demo drives the board; cards are read-only while it runs
+    if (demo.active) return;
+
+    // Evidence focus: the glowing target concludes the hint, any other card just dismisses it
     if (activeHintTarget) {
-      setActiveHintTarget(null);
-      setHighlightedCoords([]);
+      if (cell.coord === activeHintTarget.coord) {
+        handleSolveHint();
+      } else {
+        setActiveHintTarget(null);
+      }
+      return;
     }
 
     // If Mark mode is active OR user holds Shift key -> cycle mark color
@@ -357,11 +390,16 @@ export function App() {
 
   // Submit verdict from modal
   const handleCallVerdict = async (status: "CRIMINAL" | "INNOCENT") => {
-    if (!verdictModalCell || isBusy) return;
+    if (!verdictModalCell) return;
+    await submitVerdictFor(verdictModalCell.coord, status);
+  };
+
+  // Shared verdict submission (verdict modal and hint "conclude" action)
+  const submitVerdictFor = async (targetCoord: string, status: CharacterStatus) => {
+    if (isBusy) return;
     setIsBusy(true);
 
     try {
-      const targetCoord = verdictModalCell.coord;
       const resp = await api.submitVerdict(targetCoord, status);
       setGameState(resp.state);
 
@@ -411,16 +449,16 @@ export function App() {
     }
   };
 
-  // Two-step Hint System (Like original game: Click 1 highlights target & contributing clues, Click 2 reveals answer modal)
+  // Hint as an evidence board:
+  //   click 1 -> dim unrelated cards, pin the proving clues and the provable character with red string
+  //   click on the pin / glowing card -> conclude it (normal verdict, re-checked by the engine)
+  //   Hint again -> open the explanation; click elsewhere or Esc -> dismiss
   const handleHint = async () => {
-    if (isBusy) return;
+    if (isBusy || demo.active) return;
 
-    // Click 2: If hint is already active on board, clicking again opens the full HintModal!
     if (activeHintTarget) {
       sound.playClick();
       setIsHintModalOpen(true);
-      setActiveHintTarget(null);
-      setHighlightedCoords([]);
       return;
     }
 
@@ -435,34 +473,20 @@ export function App() {
         setHintCell(targetCell);
         setHintData(hint);
         setActiveHintTarget(hint);
-
-        // Step 1: Light up the target card and its related evidence clues on board!
-        setPulsingCoord(hintCoord);
-        setTimeout(() => setPulsingCoord(null), 500);
-
-        // Find related clues that reference this target or share info
-        const relatedClueCoords: string[] = [];
-        gameState.revealed_clues?.forEach((clue) => {
-          if (clue.referenced_cells.includes(hintCoord)) {
-            if (clue.source_coord) relatedClueCoords.push(clue.source_coord);
-            relatedClueCoords.push(...clue.referenced_cells);
-          }
-        });
-        const coordsToHighlight = Array.from(new Set([hintCoord, ...relatedClueCoords]));
-        setHighlightedCoords(coordsToHighlight);
-
-        showToast({
-          type: "info",
-          title: settings.language === "vi" ? "Gợi ý đã kích hoạt" : "Hint Activated",
-          message: settings.language === "vi"
-            ? `Hãy quan sát ô ${hint.coord} (${hint.name}) và các manh mối đang sáng! (Bấm nút 'Gợi ý' lần nữa để xem chi tiết đáp án)`
-            : `Focus on ${hint.coord} (${hint.name})! Click 'Hint' again to see deduction details.`,
-        }, 5000);
+        setActiveClueId(null);
+        setHighlightedCoords([]);
+        setVerdictModalCell(null);
+        setMobileTab("board");
       } else {
         showToast({
           type: "warning",
-          title: settings.language === "vi" ? "Hết manh mối" : "No Hint Available",
-          message: hint.message || "No forced moves currently available.",
+          title: settings.language === "vi" ? "Hết nước đi chứng minh được" : "No Provable Move",
+          message:
+            hint.stop_reason === "STUCK"
+              ? settings.language === "vi"
+                ? "Tri thức công khai hiện không ép buộc ô úp nào (STUCK)."
+                : "Public knowledge forces no face-down card right now (STUCK)."
+              : hint.message || "No forced moves currently available.",
         });
       }
     } catch (err: unknown) {
@@ -471,6 +495,25 @@ export function App() {
       setIsBusy(false);
     }
   };
+
+  const handleSolveHint = () => {
+    if (!activeHintTarget?.coord || !activeHintTarget.status) return;
+    void submitVerdictFor(activeHintTarget.coord, activeHintTarget.status);
+  };
+
+  const dismissHint = () => setActiveHintTarget(null);
+
+  // Click anywhere outside the evidence (and outside the hint controls) dismisses the hint
+  useEffect(() => {
+    if (!activeHintTarget || demo.active) return;
+    const onDocClick = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (el && typeof el.closest === "function" && el.closest('[data-hint-keep="true"]')) return;
+      setActiveHintTarget(null);
+    };
+    document.addEventListener("click", onDocClick);
+    return () => document.removeEventListener("click", onDocClick);
+  }, [activeHintTarget, demo.active]);
 
   // Auto solve
   const handleAutoSolve = async () => {
@@ -485,17 +528,31 @@ export function App() {
 
       setGameState(resp.state);
       setVerdictModalCell(null);
-      sound.playWin();
+      setActiveHintTarget(null);
+      if (resp.state.is_won) sound.playWin();
+      else sound.playReject();
 
       if (newlyRevealed.length > 0) {
         setFlippingCoords(newlyRevealed);
         setTimeout(() => setFlippingCoords([]), 650);
       }
-      showToast({
-        type: "success",
-        title: settings.language === "vi" ? "Tự động giải hoàn tất!" : "Auto Solve Complete!",
-        message: settings.language === "vi" ? `Đã thực hiện ${resp.steps_count} bước suy diễn logic.` : `Executed ${resp.steps_count} forced deduction steps.`,
-      });
+      const vi = settings.language === "vi";
+      if (resp.state.is_won) {
+        showToast({
+          type: "success",
+          title: vi ? "Tự động giải hoàn tất!" : "Auto Solve Complete!",
+          message: vi ? `Đã thực hiện ${resp.steps_count} bước suy diễn logic.` : `Executed ${resp.steps_count} forced deduction steps.`,
+        });
+      } else {
+        const reason = resp.stop_reason || "STUCK";
+        showToast({
+          type: "warning",
+          title: vi ? `Agent dừng lại (${reason})` : `Agent stopped (${reason})`,
+          message: vi
+            ? `Đã lật ${resp.steps_count} ô; không còn ô nào bị ép buộc nên agent không đoán tiếp.`
+            : `Flipped ${resp.steps_count} cards; nothing else is forced, so the agent does not guess.`,
+        }, 6000);
+      }
     } catch (err: unknown) {
       showToast({ type: "error", title: "Lỗi", message: "Không thể tự động giải." });
     } finally {
@@ -503,18 +560,31 @@ export function App() {
     }
   };
 
-  // Compare 3 algorithms on current level
-  const runCompare = async (wave = compareWaveMode) => {
+  // Compare DPLL and Vuong Hao on the current level; timings are repeated and reported as medians
+  const runCompare = async (wave = compareWaveMode, repeat = compareRepeat) => {
+    const token = ++compareTokenRef.current;
     setIsCompareOpen(true);
     setCompareLoading(true);
     setCompareError(null);
+    setCompareRuns([]);
+    setCompareProgress({ done: 0, total: repeat });
+    const collected: CompareResponse[] = [];
     try {
-      const resp = await api.compareAlgorithms(wave);
-      setCompareData(resp);
+      for (let i = 0; i < repeat; i++) {
+        const resp = await api.compareAlgorithms(wave);
+        if (token !== compareTokenRef.current) return;
+        collected.push(resp);
+        setCompareProgress({ done: i + 1, total: repeat });
+      }
+      setCompareRuns(collected);
     } catch (err: unknown) {
+      if (token !== compareTokenRef.current) return;
       setCompareError(err instanceof Error ? err.message : "Không thể chạy so sánh thuật toán.");
     } finally {
-      setCompareLoading(false);
+      if (token === compareTokenRef.current) {
+        setCompareLoading(false);
+        setCompareProgress(null);
+      }
     }
   };
 
@@ -530,8 +600,10 @@ export function App() {
       setIsReviewingBoard(false);
       setIsHintModalOpen(false);
       setHintData(null);
+      setActiveHintTarget(null);
       setCellMarks({});
       setDimmedClueCoords(new Set());
+      if (demo.active) demo.rewind();
       showToast({
         type: "info",
         title: settings.language === "vi" ? "Khởi động lại" : "Restarted",
@@ -547,9 +619,11 @@ export function App() {
     sound.playClick();
     try {
       resetSessionId();
+      if (demo.active) demo.stop();
       const resp = await api.createNewSession(currentLevelId);
       setGameState(resp.state);
       setVerdictModalCell(null);
+      setActiveHintTarget(null);
       setHighlightedCoords([]);
       setActiveClueId(null);
       setIsReviewingBoard(false);
@@ -603,32 +677,130 @@ export function App() {
     }
   };
 
-  // Keyboard shortcut listener
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (isSettingsOpen || isMenuOpen) return;
+  // Demo toggle: entering clears hint / inspect state, exiting keeps the board as it is
+  const toggleDemo = () => {
+    sound.playClick();
+    if (demo.active) {
+      demo.stop();
+      return;
+    }
+    setActiveHintTarget(null);
+    setIsHintModalOpen(false);
+    setVerdictModalCell(null);
+    setActiveClueId(null);
+    setHighlightedCoords([]);
+    setIsMarkMode(false);
+    setIsReviewingBoard(false);
+    setMobileTab("board");
+    demo.start();
+  };
 
-      if (verdictModalCell) {
-        if (e.key === "e" || e.key === "E" || e.key === "c" || e.key === "C") {
-          handleCallVerdict("CRIMINAL");
-        } else if (e.key === "q" || e.key === "Q" || e.key === "i" || e.key === "I") {
-          handleCallVerdict("INNOCENT");
-        } else if (e.key === "Escape") {
-          setVerdictModalCell(null);
-        }
-      } else {
-        if (e.key === "h" || e.key === "H") {
-          handleHint();
-        } else if (e.key === "Escape") {
-          setActiveClueId(null);
-          setHighlightedCoords([]);
-        }
+  // Keyboard shortcut listener (reads the latest state through a ref, so it never goes stale)
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (isSettingsOpen || isMenuOpen || isCompareOpen || currentView !== "playing") return;
+
+    if (verdictModalCell) {
+      if (e.key === "e" || e.key === "E" || e.key === "c" || e.key === "C") {
+        handleCallVerdict("CRIMINAL");
+      } else if (e.key === "q" || e.key === "Q" || e.key === "i" || e.key === "I") {
+        handleCallVerdict("INNOCENT");
+      } else if (e.key === "Escape") {
+        setVerdictModalCell(null);
       }
-    };
+      return;
+    }
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [verdictModalCell, isSettingsOpen, isMenuOpen, isHintModalOpen]);
+    if (demo.active) {
+      if (e.key === "ArrowRight" || e.key === "n" || e.key === "N") {
+        if (!demo.playing && !demo.busy) void demo.tick();
+      } else if (e.key === "p" || e.key === "P") {
+        if (demo.playing) demo.pause();
+        else demo.play();
+      } else if (e.key === "Escape") {
+        demo.pause();
+      }
+      return;
+    }
+
+    if (isHintModalOpen) {
+      if (e.key === "Escape") setIsHintModalOpen(false);
+      return;
+    }
+
+    if (e.key === "h" || e.key === "H") {
+      handleHint();
+    } else if (e.key === "Escape") {
+      setActiveHintTarget(null);
+      setActiveClueId(null);
+      setHighlightedCoords([]);
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Evidence focus: which cards are proved, which clues prove them, which cells those clues count
+  const sourceCoordsOf = (clueIds: string[] | undefined) =>
+    (clueIds || [])
+      .map((id) => gameState.revealed_clues.find((c) => c.id === id)?.source_coord)
+      .filter((c): c is string => Boolean(c));
+
+  const focus = useMemo(() => {
+    if (demo.active) {
+      if (!demo.pending) return null;
+      return {
+        targets: demo.pending.targets.map((t) => t.coord),
+        sources: sourceCoordsOf(demo.pending.clueIds),
+        region: demo.pending.highlight,
+      };
+    }
+    if (activeHintTarget?.coord) {
+      return {
+        targets: [activeHintTarget.coord],
+        sources: sourceCoordsOf(activeHintTarget.clue_ids),
+        region: activeHintTarget.highlight_cells || [],
+      };
+    }
+    return null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo.active, demo.pending, activeHintTarget, gameState.revealed_clues]);
+
+  const focusRoleOf = (coord: string): FocusRole | undefined => {
+    if (!focus) return undefined;
+    if (focus.targets.includes(coord)) return "target";
+    if (focus.sources.includes(coord)) return "evidence";
+    if (focus.region.includes(coord)) return "region";
+    return "dim";
+  };
+
+  const hintEvidence = (activeHintTarget?.clue_ids || [])
+    .map((id) => gameState.revealed_clues.find((c) => c.id === id))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+  // Floating bars sit on the half of the board away from the highlighted cards
+  const focusBarAtTop = Boolean(
+    focus && focus.targets.some((c) => parseInt(c.slice(1), 10) > Math.ceil((gameState.size || 3) / 2))
+  );
+
+  const handleDemoRestartPuzzle = async () => {
+    if (demo.busy) return;
+    sound.playClick();
+    try {
+      const resp = await api.restartGame();
+      setGameState(resp.state);
+      setCellMarks({});
+      setDimmedClueCoords(new Set());
+      demo.rewind();
+    } catch {
+      showToast({ type: "error", title: "Lỗi", message: "Không thể đặt lại màn chơi." });
+    }
+  };
 
   const currentLevelIndex = levels.findIndex((l) => l.id === currentLevelId);
   const hasNextLevel = currentLevelIndex >= 0 && currentLevelIndex < levels.length - 1;
@@ -726,6 +898,8 @@ export function App() {
             onHint={handleHint}
             isHintActive={Boolean(activeHintTarget)}
             onAutoSolve={handleAutoSolve}
+            onDemo={toggleDemo}
+            isDemoActive={demo.active}
             onCompare={() => {
               sound.playClick();
               runCompare(compareWaveMode);
@@ -735,9 +909,13 @@ export function App() {
             onToggleMarkMode={() => setIsMarkMode(!isMarkMode)}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onOpenMenu={() => setIsMenuOpen(true)}
-            onBackToMenu={() => setCurrentView("menu")}
+            onBackToMenu={() => {
+              if (demo.active) demo.stop();
+              setActiveHintTarget(null);
+              setCurrentView("menu");
+            }}
             lang={settings.language}
-            isBusy={isBusy}
+            isBusy={isBusy || demo.busy}
           />
 
           <main
@@ -901,7 +1079,7 @@ export function App() {
 
               {/* Perfectly Sized Responsive Board Grid */}
               <div
-                className="board-container"
+                className="board-container has-axes"
                 style={{
                   width: "100%",
                   height: "100%",
@@ -912,9 +1090,11 @@ export function App() {
                 }}
               >
                 <div
+                  ref={gridRef}
                   className="board-grid"
                   data-size={gridSize}
                   style={{
+                    position: "relative",
                     display: "grid",
                     gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
                     gridTemplateRows: `repeat(${gridSize}, 1fr)`,
@@ -935,7 +1115,8 @@ export function App() {
                       isRejected={rejectedCoord === cell.coord}
                       isPulsing={pulsingCoord === cell.coord}
                       isFlipping={flippingCoords.includes(cell.coord)}
-                      isHintTarget={activeHintTarget?.coord === cell.coord}
+                      focusRole={focusRoleOf(cell.coord)}
+                      classification={demo.active ? demo.classification?.[cell.coord] : undefined}
                       markColor={cellMarks[cell.coord]}
                       isDimmedClue={dimmedClueCoords.has(cell.coord)}
                       gridSize={gridSize}
@@ -944,8 +1125,91 @@ export function App() {
                       lang={settings.language}
                     />
                   ))}
+
+                  {/* Row / column coordinates (A, B, C... across; 1, 2, 3... down) */}
+                  {Array.from({ length: gridSize }, (_, i) => (
+                    <div
+                      key={`col-${i}`}
+                      className="board-axis-label board-axis-label--col"
+                      style={{ gridColumn: i + 1, gridRow: 1 }}
+                      aria-hidden="true"
+                    >
+                      {String.fromCharCode(65 + i)}
+                    </div>
+                  ))}
+                  {Array.from({ length: gridSize }, (_, i) => (
+                    <div
+                      key={`row-${i}`}
+                      className="board-axis-label board-axis-label--row"
+                      style={{ gridColumn: 1, gridRow: i + 1 }}
+                      aria-hidden="true"
+                    >
+                      {i + 1}
+                    </div>
+                  ))}
+
+                  {/* Pins and red string between the proving clues and the provable character */}
+                  {focus && (
+                    <EvidenceOverlay
+                      gridRef={gridRef}
+                      sources={focus.sources}
+                      targets={focus.targets}
+                      layoutKey={`${gridSize}-${gameState.solved_count}`}
+                      onTargetPinClick={
+                        demo.active
+                          ? () => {
+                              if (!demo.playing && !demo.busy) void demo.tick();
+                            }
+                          : () => handleSolveHint()
+                      }
+                      targetPinLabel={
+                        demo.active
+                          ? settings.language === "vi" ? "Gửi verdict bị ép buộc" : "Submit the forced verdict"
+                          : settings.language === "vi" ? "Bấm để kết luận ô này" : "Click to conclude this card"
+                      }
+                    />
+                  )}
                 </div>
               </div>
+
+              {/* Phones: hint actions floating on the board */}
+              {activeHintTarget && !demo.active && (
+                <HintFocusBar
+                  hint={activeHintTarget}
+                  evidence={hintEvidence}
+                  lang={settings.language}
+                  busy={isBusy}
+                  atTop={focusBarAtTop}
+                  onSolve={handleSolveHint}
+                  onExplain={() => setIsHintModalOpen(true)}
+                  onDismiss={dismissHint}
+                />
+              )}
+
+              {/* Phones: demo controls floating on the board */}
+              {demo.active && (
+                <div
+                  className={`focus-bar only-mobile ${focusBarAtTop ? "focus-bar--top" : "focus-bar--bottom"}`}
+                  data-hint-keep="true"
+                >
+                  <DemoControls demo={demo} lang={settings.language} onRestartPuzzle={handleDemoRestartPuzzle} compact />
+                  <span className="focus-bar__text tabular">
+                    {demo.stopReason
+                      ? demo.stopReason
+                      : demo.pending
+                      ? demo.pending.targets.map((t) => `${t.coord}→${t.status === "CRIMINAL" ? "C" : "I"}`).join(" ")
+                      : `#${demo.trace.length}`}
+                  </span>
+                  <button
+                    type="button"
+                    className="focus-btn focus-btn--icon"
+                    onClick={toggleDemo}
+                    aria-label={settings.language === "vi" ? "Thoát demo" : "Exit demo"}
+                  >
+                    <XIcon size={14} />
+                  </button>
+                </div>
+              )}
 
               {/* Floating Clue Inspect Pill on Mobile Board */}
               {highlightedCoords.length > 0 && (
@@ -1012,10 +1276,32 @@ export function App() {
                 overflow: "hidden",
               }}
             >
+              {demo.active ? (
+                <DemoPanel
+                  demo={demo}
+                  gameState={gameState}
+                  lang={settings.language}
+                  onExit={toggleDemo}
+                  onRestartPuzzle={handleDemoRestartPuzzle}
+                />
+              ) : (
+              <>
+              {activeHintTarget && (
+                <HintSideCard
+                  hint={activeHintTarget}
+                  evidence={hintEvidence}
+                  lang={settings.language}
+                  busy={isBusy}
+                  onSolve={handleSolveHint}
+                  onExplain={() => setIsHintModalOpen(true)}
+                  onDismiss={dismissHint}
+                />
+              )}
               <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
                 <ClueList
                   clues={gameState.revealed_clues || []}
                   allCells={gameState.cells}
+                  evidenceIds={activeHintTarget?.clue_ids}
                   activeHighlightId={activeClueId}
                   onToggleHighlight={handleToggleHighlight}
                   onSelectInspect={(id, cells) => {
@@ -1027,6 +1313,8 @@ export function App() {
                   lang={settings.language}
                 />
               </div>
+              </>
+              )}
             </aside>
           </main>
 
@@ -1091,7 +1379,13 @@ export function App() {
       <CompareModal
         isOpen={isCompareOpen}
         isLoading={compareLoading}
-        data={compareData}
+        runs={compareRuns}
+        repeat={compareRepeat}
+        onChangeRepeat={(n) => {
+          setCompareRepeat(n);
+          runCompare(compareWaveMode, n);
+        }}
+        progress={compareProgress}
         error={compareError}
         waveMode={compareWaveMode}
         onToggleWaveMode={(wave) => {
@@ -1099,7 +1393,12 @@ export function App() {
           runCompare(wave);
         }}
         onRerun={() => runCompare(compareWaveMode)}
-        onClose={() => setIsCompareOpen(false)}
+        onClose={() => {
+          compareTokenRef.current += 1;
+          setCompareLoading(false);
+          setCompareProgress(null);
+          setIsCompareOpen(false);
+        }}
         lang={settings.language}
       />
 
@@ -1126,7 +1425,7 @@ export function App() {
 
       {/* Win Celebration Modal */}
       <WinModal
-        isOpen={Boolean(gameState.is_won && currentView === "playing" && !isReviewingBoard)}
+        isOpen={Boolean(gameState.is_won && currentView === "playing" && !isReviewingBoard && !demo.active)}
         onRestart={handleRestart}
         onReview={() => setIsReviewingBoard(true)}
         onNextLevel={handleNextLevel}

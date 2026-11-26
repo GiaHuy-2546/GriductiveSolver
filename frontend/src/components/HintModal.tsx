@@ -40,6 +40,7 @@ export const HintModal: React.FC<HintModalProps> = ({
         animation: "fade-in 180ms ease-out",
       }}
       onClick={onClose}
+      data-hint-keep="true"
     >
       <div
         style={{

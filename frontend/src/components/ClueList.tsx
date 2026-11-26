@@ -11,6 +11,8 @@ interface ClueListProps {
   dimmedCoords?: Set<string>;
   onToggleDimCoord?: (coord: string) => void;
   onSelectInspect?: (clueId: string, cells: string[]) => void;
+  /** Clue ids used as evidence by the active hint / demo step. */
+  evidenceIds?: string[];
   lang: "vi" | "en";
 }
 
@@ -18,6 +20,7 @@ export const ClueList: React.FC<ClueListProps> = ({
   clues,
   allCells = [],
   activeHighlightId,
+  evidenceIds,
   onToggleHighlight,
   dimmedCoords,
   onToggleDimCoord,
@@ -49,6 +52,7 @@ export const ClueList: React.FC<ClueListProps> = ({
         </div>
       ) : (
         clues.map((clue) => {
+          const isEvidence = Boolean(evidenceIds?.includes(clue.id));
           const isHighlighted = activeHighlightId === clue.id;
           const isDimmed = Boolean(clue.source_coord && dimmedCoords?.has(clue.source_coord));
 
@@ -70,12 +74,12 @@ export const ClueList: React.FC<ClueListProps> = ({
                 justifyContent: "space-between",
                 gap: "10px",
                 padding: "var(--clue-card-padding, 10px 12px)",
-                background: isHighlighted
+                background: isHighlighted || isEvidence
                   ? "var(--color-highlight)"
                   : isDimmed
                   ? "rgba(0, 0, 0, 0.04)"
                   : "var(--color-surface)",
-                border: `1.5px solid ${isHighlighted ? "var(--color-highlight-border)" : "var(--color-line)"}`,
+                border: `${isEvidence ? "2px" : "1.5px"} solid ${isEvidence ? "#dc2626" : isHighlighted ? "var(--color-highlight-border)" : "var(--color-line)"}`,
                 borderRadius: "var(--radius-control)",
                 boxShadow: isDimmed ? "none" : "0 2px 0 var(--color-line)",
                 opacity: isDimmed ? 0.42 : 1,

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useMemo } from "react";
-import { CellData } from "../types";
-import { FlipCard } from "./FlipCard/FlipCard";
+import { CellData, Classification } from "../types";
+import { FlipCard, FocusRole } from "./FlipCard/FlipCard";
 import { SvgAvatar } from "./SvgAvatars";
 import { EyeOff } from "lucide-react";
 import { getMentionedCharacters, renderHighlightedText } from "../utils/clueParser";
@@ -26,6 +26,9 @@ interface CharacterCardProps {
   isPulsing?: boolean;
   isFlipping?: boolean;
   isHintTarget?: boolean;
+  focusRole?: FocusRole;
+  /** Entailment class of a face-down card, shown as a badge during the algorithm demo. */
+  classification?: Classification;
   markColor?: MarkColor;
   isDimmedClue?: boolean;
   gridSize?: number;
@@ -45,6 +48,8 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   isPulsing = false,
   isFlipping = false,
   isHintTarget = false,
+  focusRole,
+  classification,
   markColor,
   isDimmedClue = false,
   gridSize = 3,
@@ -158,6 +163,44 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     );
   };
 
+  // Entailment badge (algorithm demo): KB ⊨ C_i, KB ⊨ ¬C_i, or neither
+  const renderClassBadge = () => {
+    if (!classification || cell.is_revealed) return null;
+    const spec =
+      classification === "CRIMINAL"
+        ? { text: "⊨ C", bg: "var(--color-negative)", fg: "#ffffff", vi: "Bị ép buộc: Criminal (KB ∧ ¬C là UNSAT)", en: "Forced: Criminal (KB ∧ ¬C is UNSAT)" }
+        : classification === "INNOCENT"
+        ? { text: "⊨ I", bg: "var(--color-positive)", fg: "#ffffff", vi: "Bị ép buộc: Innocent (KB ∧ C là UNSAT)", en: "Forced: Innocent (KB ∧ C is UNSAT)" }
+        : classification === "UNKNOWN"
+        ? { text: "?", bg: "var(--color-surface-raised)", fg: "var(--color-ink-muted)", vi: "Chưa xác định: cả hai truy vấn đều SAT", en: "Unknown: both queries are SAT" }
+        : { text: "⊥", bg: "#7c3aed", fg: "#ffffff", vi: "KB mâu thuẫn", en: "Inconsistent KB" };
+    return (
+      <div
+        className="class-badge"
+        title={lang === "vi" ? spec.vi : spec.en}
+        style={{
+          position: "absolute",
+          top: is5x5 ? "3px" : "5px",
+          right: markColor ? (is5x5 ? "16px" : "20px") : is5x5 ? "3px" : "5px",
+          zIndex: 9,
+          padding: is5x5 ? "0 4px" : "1px 6px",
+          borderRadius: "var(--radius-chip)",
+          background: spec.bg,
+          color: spec.fg,
+          border: "1px solid rgba(0,0,0,0.12)",
+          fontSize: is5x5 ? "0.56rem" : "0.68rem",
+          fontWeight: 900,
+          lineHeight: 1.35,
+          letterSpacing: "0.01em",
+          pointerEvents: "auto",
+          animation: "ev-fade-in 200ms ease-out",
+        }}
+      >
+        {spec.text}
+      </div>
+    );
+  };
+
   // 1. FRONT FACE (Face-down / Unsolved): Warm Cream Parchment
   const frontContent = (
     <div
@@ -174,6 +217,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       }}
     >
       {renderMarkBadge()}
+      {renderClassBadge()}
 
       {/* Top absolute coord badge: placed in top-left corner without taking vertical layout space */}
       <div
@@ -396,6 +440,8 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       isRejected={isRejected}
       isPulsing={isPulsing}
       isHintTarget={isHintTarget}
+      focusRole={focusRole}
+      coord={cell.coord}
       markColor={markColor}
       status={cell.proved_status}
       onClick={handleClick}

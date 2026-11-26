@@ -14,6 +14,7 @@ import {
   X,
   ChevronLeft,
   BarChart2,
+  MonitorPlay,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -28,6 +29,8 @@ interface HeaderProps {
   isHintActive?: boolean;
   onAutoSolve: () => void;
   onCompare?: () => void;
+  onDemo?: () => void;
+  isDemoActive?: boolean;
   onRestart: () => void;
   isMarkMode?: boolean;
   onToggleMarkMode?: () => void;
@@ -50,6 +53,8 @@ export const Header: React.FC<HeaderProps> = ({
   isHintActive = false,
   onAutoSolve,
   onCompare,
+  onDemo,
+  isDemoActive = false,
   onRestart,
   isMarkMode = false,
   onToggleMarkMode,
@@ -230,7 +235,8 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           type="button"
           onClick={onHint}
-          disabled={isBusy}
+          disabled={isBusy || isDemoActive}
+          data-hint-keep="true"
           style={{
             display: "flex",
             alignItems: "center",
@@ -257,7 +263,7 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           type="button"
           onClick={onAutoSolve}
-          disabled={isBusy}
+          disabled={isBusy || isDemoActive}
           style={{
             display: "flex",
             alignItems: "center",
@@ -274,6 +280,32 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <Play size={16} />
         </button>
+
+        {/* Step-by-step algorithm demo */}
+        {onDemo && (
+          <button
+            type="button"
+            onClick={onDemo}
+            disabled={isBusy && !isDemoActive}
+            aria-pressed={isDemoActive}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "5px",
+              background: isDemoActive ? "var(--color-accent)" : "var(--color-surface-raised)",
+              border: `1.5px solid ${isDemoActive ? "var(--color-accent)" : "var(--color-line)"}`,
+              padding: "var(--header-btn-padding, 6px 10px)",
+              borderRadius: "var(--radius-control)",
+              fontSize: "var(--header-btn-font, 0.8rem)",
+              fontWeight: 700,
+              color: isDemoActive ? "#ffffff" : "var(--color-ink)",
+            }}
+            title={lang === "vi" ? "Demo từng bước suy diễn của Logic Agent" : "Step-by-step Logic Agent demo"}
+          >
+            <MonitorPlay size={16} color={isDemoActive ? "#ffffff" : "var(--color-accent)"} />
+            <span style={{ fontSize: "var(--header-btn-font, 0.78rem)" }}>Demo</span>
+          </button>
+        )}
 
         {/* Compare algorithms button */}
         {onCompare && (
@@ -403,7 +435,8 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           type="button"
           onClick={onHint}
-          disabled={isBusy}
+          disabled={isBusy || isDemoActive}
+          data-hint-keep="true"
           style={{
             padding: "7px",
             borderRadius: "var(--radius-control)",
@@ -464,7 +497,7 @@ export const Header: React.FC<HeaderProps> = ({
                 setIsMobileMenuOpen(false);
                 onAutoSolve();
               }}
-              disabled={isBusy}
+              disabled={isBusy || isDemoActive}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -481,6 +514,37 @@ export const Header: React.FC<HeaderProps> = ({
               <Play size={16} />
               <span>{lang === "vi" ? "Tự động giải" : "Auto Solve"}</span>
             </button>
+
+            {/* Algorithm demo */}
+            {onDemo && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  onDemo();
+                }}
+                disabled={isBusy && !isDemoActive}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  padding: "10px 12px",
+                  borderRadius: "var(--radius-control)",
+                  color: "var(--color-ink)",
+                  fontWeight: 700,
+                  fontSize: "0.85rem",
+                  textAlign: "left",
+                  width: "100%",
+                }}
+              >
+                <MonitorPlay size={16} color="var(--color-accent)" />
+                <span>
+                  {isDemoActive
+                    ? lang === "vi" ? "Thoát demo suy diễn" : "Exit deduction demo"
+                    : lang === "vi" ? "Demo suy diễn" : "Deduction demo"}
+                </span>
+              </button>
+            )}
 
             {/* Compare Algorithms */}
             {onCompare && (
