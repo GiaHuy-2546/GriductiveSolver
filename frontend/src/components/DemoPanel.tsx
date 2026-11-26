@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { CharacterStatus, GameState, StopReason } from "../types";
 import { DEMO_SPEEDS, DeductionDemo, DemoPhase, queriesFor } from "../hooks/useDeductionDemo";
+import { EvidenceLegend } from "./HintFocus";
 
 type Lang = "vi" | "en";
 
@@ -303,6 +304,12 @@ export const DemoPanel: React.FC<DemoPanelProps> = ({ demo, gameState, lang, onE
                 </div>
               );
             })}
+
+            {demo.mode === "step" && pending.clueIds.length > 0 && (
+              <div style={{ margin: "2px 0 8px" }}>
+                <EvidenceLegend lang={lang} />
+              </div>
+            )}
 
             {demo.mode === "step" && (
               <div style={{ marginTop: "4px" }}>

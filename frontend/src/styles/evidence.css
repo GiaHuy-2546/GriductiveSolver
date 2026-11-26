@@ -63,7 +63,38 @@
   }
 }
 
-/* ----- Red string overlay ----- */
+/* ----- Evidence board theme ----- */
+:root {
+  --ev-scrim-inner: rgba(30, 22, 10, 0.14);
+  --ev-scrim-outer: rgba(30, 22, 10, 0.46);
+  --ev-paper: #fff3c4;
+  --ev-target-paper: #ecfdf3;
+  --ev-region: #f59e0b;
+  --ev-region-filter: brightness(0.72) saturate(0.8);
+}
+
+:root[data-theme="dark"] {
+  --ev-scrim-inner: rgba(2, 6, 23, 0.32);
+  --ev-scrim-outer: rgba(2, 6, 23, 0.72);
+  --ev-paper: #3b2e0a;
+  --ev-target-paper: #06301a;
+  --ev-region: #fbbf24;
+  --ev-region-filter: brightness(0.68) saturate(0.8);
+}
+
+/* Frosted layer over the whole board: everything below it blurs, proof cards sit above it */
+.focus-scrim {
+  position: absolute;
+  inset: -14px;
+  border-radius: 26px;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(130% 120% at 50% 42%, var(--ev-scrim-inner) 0%, var(--ev-scrim-outer) 100%);
+  -webkit-backdrop-filter: blur(5px) saturate(0.6);
+  backdrop-filter: blur(5px) saturate(0.6);
+  animation: ev-fade-in 260ms ease-out;
+}
+
 .ev-overlay {
   position: absolute;
   inset: 0;
@@ -74,32 +105,75 @@
   z-index: 30;
 }
 
-.ev-string {
-  fill: none;
-  stroke: #c81e1e;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: ev-draw 650ms cubic-bezier(0.3, 0.7, 0.3, 1) forwards;
+/* Counted cells: dashed frame crawling around the blurred card */
+.ev-region {
+  fill: rgba(250, 204, 21, 0.07);
+  stroke: var(--ev-region);
+  stroke-width: 2;
+  stroke-dasharray: 7 6;
+  animation: ev-fade-in 260ms ease-out both, ev-crawl 1.4s linear infinite;
 }
 
-.ev-string-shadow {
+@keyframes ev-crawl {
+  to { stroke-dashoffset: -13; }
+}
+
+/* The string itself draws from the clue to the conclusion */
+.ev-thread,
+.ev-thread-shadow {
   fill: none;
-  stroke: rgba(0, 0, 0, 0.22);
-  stroke-width: 3;
   stroke-linecap: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: ev-draw 650ms cubic-bezier(0.3, 0.7, 0.3, 1) forwards;
+  animation: ev-draw 620ms cubic-bezier(0.3, 0.7, 0.3, 1) forwards;
+}
+
+.ev-thread {
+  stroke-width: 3.2;
+}
+
+.ev-thread-shadow {
+  stroke: rgba(0, 0, 0, 0.28);
+  stroke-width: 3.6;
 }
 
 @keyframes ev-draw {
   to { stroke-dashoffset: 0; }
 }
 
+/* Light dashes running along the string towards the conclusion */
+.ev-flow {
+  fill: none;
+  stroke: #fff6c2;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 2 12;
+  opacity: 0.95;
+  animation: ev-fade-in 300ms 520ms both, ev-flow 0.75s linear infinite;
+}
+
+@keyframes ev-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -14; }
+}
+
+.ev-comet {
+  fill: #fffbe8;
+}
+
+.ev-arrow path {
+  fill: #16a34a;
+  stroke: #f0fdf4;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.ev-arrow {
+  animation: ev-fade-in 220ms 560ms both;
+}
+
 .ev-pin {
-  animation: ev-fade-in 220ms ease-out;
+  animation: ev-fade-in 240ms 120ms both;
 }
 
 .ev-pin--target {
@@ -126,23 +200,143 @@
 
 @keyframes ev-ring {
   0% { transform: scale(1); opacity: 0.9; }
-  100% { transform: scale(2.3); opacity: 0; }
+  100% { transform: scale(2.4); opacity: 0; }
 }
 
-:root[data-reduced-motion="true"] .ev-string,
-:root[data-reduced-motion="true"] .ev-string-shadow {
+/* Role tags on the bottom edge of the lifted cards */
+.ev-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 31;
+}
+
+.ev-tag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: var(--radius-chip);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px -4px rgba(0, 0, 0, 0.45);
+  animation: ev-tag-in 280ms 180ms both;
+}
+
+.ev-tag--source {
+  background: linear-gradient(135deg, #f43f5e, #b91c1c);
+}
+
+.ev-tag--target {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+}
+
+.board-grid[data-size="5"] .ev-tag {
+  padding: 1px 7px;
+  font-size: 0.56rem;
+  letter-spacing: 0.05em;
+}
+
+@keyframes ev-tag-in {
+  from { opacity: 0; transform: translate(-50%, -20%) scale(0.85); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* Legend: clue --> conclusion */
+.ev-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.ev-legend__chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-chip);
+  color: #ffffff;
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ev-legend__chip--source {
+  background: linear-gradient(135deg, #f43f5e, #b91c1c);
+}
+
+.ev-legend__chip--target {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+}
+
+.ev-legend__flow {
+  position: relative;
+  width: 38px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #dc2626, #ea580c 55%, #16a34a);
+  overflow: visible;
+}
+
+.ev-legend__flow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, rgba(255, 246, 194, 0.95) 0 3px, transparent 3px 10px);
+  background-size: 10px 3px;
+  animation: ev-legend-flow 0.6s linear infinite;
+}
+
+.ev-legend__flow::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-left: 7px solid #16a34a;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+@keyframes ev-legend-flow {
+  from { background-position: 0 0; }
+  to { background-position: 10px 0; }
+}
+
+:root[data-reduced-motion="true"] .ev-thread,
+:root[data-reduced-motion="true"] .ev-thread-shadow {
   animation: none;
   stroke-dashoffset: 0;
+}
+:root[data-reduced-motion="true"] .ev-flow,
+:root[data-reduced-motion="true"] .ev-region,
+:root[data-reduced-motion="true"] .ev-legend__flow::before {
+  animation: none;
 }
 :root[data-reduced-motion="true"] .ev-pin-ring {
   animation: none;
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ev-string,
-  .ev-string-shadow {
+  .ev-thread,
+  .ev-thread-shadow {
     animation: none;
     stroke-dashoffset: 0;
+  }
+  .ev-flow,
+  .ev-region,
+  .ev-legend__flow::before {
+    animation: none;
   }
   .ev-pin-ring {
     animation: none;

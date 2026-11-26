@@ -116,8 +116,8 @@ export const MenuModal: React.FC<MenuModalProps> = ({ isOpen, onClose, lang }) =
           <li>
             <strong>{lang === "vi" ? "Gợi ý" : "Hint"}:</strong>{" "}
             {lang === "vi"
-              ? "các thẻ không liên quan mờ đi; manh mối dùng để chứng minh được ghim (khung đỏ) và nối dây đỏ tới nhân vật đã bị ép buộc (khung xanh). Bấm vào ghim hoặc thẻ xanh để kết luận, bấm Gợi ý lần nữa để xem giải thích, bấm ra ngoài hoặc Esc để tắt."
-              : "unrelated cards fade; the clues that prove the move are pinned (red frame) and tied with red string to the forced character (green frame). Click the pin or green card to conclude, press Hint again for the explanation, click elsewhere or Esc to dismiss."}
+              ? "bàn cờ mờ đi, chỉ thẻ MANH MỐI (giấy vàng, khung đỏ) và thẻ KẾT LUẬN (khung xanh) nổi lên; các ô mà manh mối đếm tới vẫn rõ nét nhưng tối đi và có viền nét đứt. Vạch sáng chạy dọc sợi dây từ manh mối tới kết luận. Bấm vào ghim xanh hoặc thẻ kết luận để kết luận, bấm Gợi ý lần nữa để xem giải thích, bấm ra ngoài hoặc Esc để tắt."
+              : "the board blurs and only the CLUE cards (yellow paper, red frame) and the CONCLUSION card (green frame) rise; cells counted by the clue stay sharp but darker, with a dashed frame. Light runs along the string from clue to conclusion. Click the green pin or the conclusion card to conclude, press Hint again for the explanation, click elsewhere or Esc to dismiss."}
           </li>
           <li>
             <strong>Demo:</strong>{" "}

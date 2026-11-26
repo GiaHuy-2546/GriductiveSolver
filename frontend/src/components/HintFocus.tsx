@@ -15,6 +15,16 @@ interface HintFocusProps {
   onDismiss: () => void;
 }
 
+/** Legend for the evidence board: the string runs from the clue (source) to the conclusion (target). */
+export const EvidenceLegend: React.FC<{ lang: Lang; targetText?: string }> = ({ lang, targetText }) => (
+  <div className="ev-legend" aria-label={t(lang, "Dây nối chạy từ manh mối tới kết luận", "The string runs from clue to conclusion")}>
+    <span className="ev-legend__chip ev-legend__chip--source">{t(lang, "Manh mối", "Clue")}</span>
+    <span className="ev-legend__flow" aria-hidden="true" />
+    <span style={{ width: "4px" }} />
+    <span className="ev-legend__chip ev-legend__chip--target">{targetText ?? t(lang, "Kết luận", "Conclusion")}</span>
+  </div>
+);
+
 /** Desktop: hint summary at the top of the dossier column. */
 export const HintSideCard: React.FC<HintFocusProps> = ({ hint, evidence, lang, busy, onSolve, onExplain, onDismiss }) => (
   <div className="side-card only-desktop" data-hint-keep="true" role="status">
@@ -41,6 +51,9 @@ export const HintSideCard: React.FC<HintFocusProps> = ({ hint, evidence, lang, b
         ? t(lang, `${evidence.length} manh mối được ghim:`, `${evidence.length} pinned clue(s):`)
         : t(lang, "các trạng thái đã mở.", "the revealed statuses.")}
     </div>
+    <div style={{ margin: "8px 0 2px" }}>
+      <EvidenceLegend lang={lang} />
+    </div>
     {evidence.length > 0 && (
       <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "0.8rem", lineHeight: 1.45 }}>
         {evidence.map((c) => (
@@ -63,8 +76,8 @@ export const HintSideCard: React.FC<HintFocusProps> = ({ hint, evidence, lang, b
     <div style={{ marginTop: "8px", fontSize: "0.72rem", color: "var(--color-ink-muted)", lineHeight: 1.4 }}>
       {t(
         lang,
-        "Bấm vào ghim hoặc thẻ đang sáng xanh để kết luận. Bấm ra ngoài hoặc Esc để tắt.",
-        "Click the pin or the glowing card to conclude. Click elsewhere or press Esc to dismiss."
+        "Thẻ manh mối có khung đỏ, thẻ kết luận có khung xanh; vạch sáng chạy theo dây từ manh mối tới kết luận. Bấm vào ghim xanh hoặc thẻ kết luận để kết luận, bấm ra ngoài hoặc Esc để tắt.",
+        "Clue cards have a red frame, the conclusion a green one; light runs along the string from clue to conclusion. Click the green pin or the conclusion card to conclude, click elsewhere or press Esc to dismiss."
       )}
     </div>
   </div>

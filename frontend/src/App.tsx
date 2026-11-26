@@ -15,7 +15,7 @@ import { FeedbackToast, ToastMessage } from "./components/FeedbackToast";
 import { HintModal } from "./components/HintModal";
 import { CompareModal } from "./components/CompareModal";
 import { ServerLoadingScreen } from "./components/ServerLoadingScreen";
-import { EvidenceOverlay } from "./components/EvidenceOverlay";
+import { EV_LIFT, EV_SCALE, EvidenceOverlay } from "./components/EvidenceOverlay";
 import { HintFocusBar, HintSideCard } from "./components/HintFocus";
 import { DemoControls, DemoPanel } from "./components/DemoPanel";
 import { FocusRole } from "./components/FlipCard/FlipCard";
@@ -1095,6 +1095,8 @@ export function App() {
                   data-size={gridSize}
                   style={{
                     position: "relative",
+                    ["--ev-lift" as string]: `${EV_LIFT}px`,
+                    ["--ev-scale" as string]: String(EV_SCALE),
                     display: "grid",
                     gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
                     gridTemplateRows: `repeat(${gridSize}, 1fr)`,
@@ -1148,12 +1150,23 @@ export function App() {
                     </div>
                   ))}
 
-                  {/* Pins and red string between the proving clues and the provable character */}
+                  {/* Frosted layer: blurs everything except the cards of the proof */}
+                  {focus && <div className="focus-scrim" aria-hidden="true" />}
+
+                  {/* Pins and string from the proving clues (source) to the provable character (target) */}
                   {focus && (
                     <EvidenceOverlay
                       gridRef={gridRef}
                       sources={focus.sources}
                       targets={focus.targets}
+                      regions={focus.region}
+                      gridSize={gridSize}
+                      sourceLabel={settings.language === "vi" ? "Manh mối" : "Clue"}
+                      targetLabel={(coord) => {
+                        const st = demo.active ? demo.pending?.targets.find((t) => t.coord === coord)?.status : undefined;
+                        if (st) return `⊨ ${st === "CRIMINAL" ? "Criminal" : "Innocent"}`;
+                        return settings.language === "vi" ? "Kết luận" : "Conclusion";
+                      }}
                       layoutKey={`${gridSize}-${gameState.solved_count}`}
                       onTargetPinClick={
                         demo.active
