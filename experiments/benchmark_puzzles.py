@@ -254,23 +254,103 @@ BENCHMARK_PUZZLES = [
 ]
 
 
-def get_all_benchmark_puzzles() -> list[dict]:
-    """Returns a fresh deep-copy of all 12 verified solvable benchmark puzzles."""
-    return copy.deepcopy(BENCHMARK_PUZZLES)
+# =============================================================================
+# FAILURE & EDGE TEST CASES (Mục 4.5: "Report failures and timeouts")
+# =============================================================================
+
+def get_p_contradiction() -> dict:
+    """Failure Case 1: Mâu thuẫn tiên đề trong KB ban đầu (Inconsistent KB -> CONTRADICTION)."""
+    return {
+        "id": "fail_contra",
+        "name": "Thất bại: Mâu thuẫn logic (Contradiction)",
+        "size": 3,
+        "difficulty": "Invalid",
+        "cells": [
+            {"coord": "A1", "character": {"name": "An", "profession": "Guard"}, "status": "CRIMINAL", "initially_revealed": True,
+             "clue": {"id": "C_A1_1", "type": "FACT", "params": {"status": Status.CRIMINAL}, "region": ("cells", ["B1"]), "description": "Bình là Criminal."}},
+            {"coord": "B1", "character": {"name": "Bình", "profession": "Cook"}, "status": "INNOCENT", "initially_revealed": True,
+             "clue": {"id": "C_B1_1", "type": "FACT", "params": {"status": Status.INNOCENT}, "region": ("cells", ["B1"]), "description": "Bình là Innocent."}},
+            {"coord": "C1", "character": {"name": "Chi", "profession": "Detective"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_C1", "type": "SAME", "params": {}, "region": ("cells", ["C1", "A2"]), "description": "Chi và Dũng cùng trạng thái."}},
+            {"coord": "A2", "character": {"name": "Dũng", "profession": "Clerk"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_A2", "type": "FACT", "params": {"status": Status.INNOCENT}, "region": ("cells", ["A2"]), "description": "Dũng là Innocent."}},
+            {"coord": "B2", "character": {"name": "Én", "profession": "Doctor"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_B2", "type": "FACT", "params": {"status": Status.INNOCENT}, "region": ("cells", ["B2"]), "description": "Én là Innocent."}},
+            {"coord": "C2", "character": {"name": "Phi", "profession": "Farmer"}, "status": "CRIMINAL", "initially_revealed": False,
+             "clue": {"id": "C_C2", "type": "FACT", "params": {"status": Status.CRIMINAL}, "region": ("cells", ["C2"]), "description": "Phi là Criminal."}},
+            {"coord": "A3", "character": {"name": "Giang", "profession": "Lawyer"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_A3", "type": "FACT", "params": {"status": Status.INNOCENT}, "region": ("cells", ["A3"]), "description": "Giang là Innocent."}},
+            {"coord": "B3", "character": {"name": "Huy", "profession": "Astronaut"}, "status": "CRIMINAL", "initially_revealed": False,
+             "clue": {"id": "C_B3", "type": "FACT", "params": {"status": Status.CRIMINAL}, "region": ("cells", ["B3"]), "description": "Huy là Criminal."}},
+            {"coord": "C3", "character": {"name": "Im", "profession": "Guard"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_C3", "type": "FACT", "params": {"status": Status.INNOCENT}, "region": ("cells", ["C3"]), "description": "Im là Innocent."}}
+        ]
+    }
+
+def get_p_underconstrained() -> dict:
+    """Failure Case 2: Thiếu manh mối suy diễn (Under-constrained -> STUCK / No-guess)."""
+    return {
+        "id": "fail_stuck",
+        "name": "Thất bại: Thiếu dữ kiện suy diễn (Stuck / Ambiguous)",
+        "size": 3,
+        "difficulty": "Ambiguous",
+        "cells": [
+            {"coord": "A1", "character": {"name": "An", "profession": "Guard"}, "status": "CRIMINAL", "initially_revealed": True,
+             "clue": {"id": "C_A1", "type": "AT_MOST", "params": {"k": 3}, "region": ("row", 3), "description": "Hàng 3 có tối đa 3 Criminal."}},
+            {"coord": "B1", "character": {"name": "Bình", "profession": "Cook"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_B1", "type": "SAME", "params": {}, "region": ("cells", ["B1", "C1"]), "description": "Bình và Chi cùng trạng thái."}},
+            {"coord": "C1", "character": {"name": "Chi", "profession": "Detective"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_C1", "type": "SAME", "params": {}, "region": ("cells", ["C1", "B1"]), "description": "Chi và Bình cùng trạng thái."}},
+            {"coord": "A2", "character": {"name": "Dũng", "profession": "Clerk"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_A2", "type": "SAME", "params": {}, "region": ("cells", ["A2", "B2"]), "description": "Dũng và Én cùng trạng thái."}},
+            {"coord": "B2", "character": {"name": "Én", "profession": "Doctor"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_B2", "type": "SAME", "params": {}, "region": ("cells", ["B2", "A2"]), "description": "Én và Dũng cùng trạng thái."}},
+            {"coord": "C2", "character": {"name": "Phi", "profession": "Farmer"}, "status": "CRIMINAL", "initially_revealed": False,
+             "clue": {"id": "C_C2", "type": "SAME", "params": {}, "region": ("cells", ["C2", "A3"]), "description": "Phi và Giang cùng trạng thái."}},
+            {"coord": "A3", "character": {"name": "Giang", "profession": "Lawyer"}, "status": "CRIMINAL", "initially_revealed": False,
+             "clue": {"id": "C_A3", "type": "SAME", "params": {}, "region": ("cells", ["A3", "C2"]), "description": "Giang và Phi cùng trạng thái."}},
+            {"coord": "B3", "character": {"name": "Huy", "profession": "Astronaut"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_B3", "type": "SAME", "params": {}, "region": ("cells", ["B3", "C3"]), "description": "Huy và Im cùng trạng thái."}},
+            {"coord": "C3", "character": {"name": "Im", "profession": "Guard"}, "status": "INNOCENT", "initially_revealed": False,
+             "clue": {"id": "C_C3", "type": "SAME", "params": {}, "region": ("cells", ["C3", "B3"]), "description": "Im và Huy cùng trạng thái."}}
+        ]
+    }
+
+def get_p_timeout() -> dict:
+    """Failure Case 3: Quá thời gian quy định (Watchdog Timeout)."""
+    p = copy.deepcopy(get_p5x5_02())
+    p["id"] = "fail_timeout"
+    p["name"] = "Thất bại: Hết thời gian (Watchdog Timeout)"
+    p["_force_timeout"] = True
+    return p
+
+FAILURE_PUZZLES = [
+    get_p_contradiction(),
+    get_p_underconstrained(),
+    get_p_timeout()
+]
 
 
-def get_puzzles_by_suite(suite: str = "benchmark") -> list[dict]:
+def get_all_benchmark_puzzles(include_failures: bool = True) -> list[dict]:
+    """Returns a fresh deep-copy of all 12 benchmark puzzles + optional failure cases."""
+    puzzles = copy.deepcopy(BENCHMARK_PUZZLES)
+    if include_failures:
+        puzzles.extend(copy.deepcopy(FAILURE_PUZZLES))
+    return puzzles
+
+
+def get_puzzles_by_suite(suite: str = "benchmark", include_failures: bool = True) -> list[dict]:
     """
     Returns puzzle list according to the chosen suite:
-    - 'benchmark': 12 standard benchmark puzzles (Section 4.5 baseline: 5x 3x3, 5x 4x4, 2x 5x5)
-    - 'levels': all official game levels from puzzles.py
-    - 'all': both benchmark puzzles and official levels
+    - 'benchmark': 12 standard benchmark puzzles + 3 failure test cases
+    - 'levels': 30 official game levels (Level 1 to 30) from puzzles.py
+    - 'all': All 30 official levels + 12 benchmarks + 3 failure test cases (45 puzzles total)
     """
     if suite == "benchmark":
-        return get_all_benchmark_puzzles()
+        return get_all_benchmark_puzzles(include_failures=include_failures)
     elif suite == "levels":
         return copy.deepcopy(ALL_LEVELS)
     elif suite == "all":
-        return get_all_benchmark_puzzles() + copy.deepcopy(ALL_LEVELS)
+        return copy.deepcopy(ALL_LEVELS) + get_all_benchmark_puzzles(include_failures=include_failures)
     else:
         raise ValueError(f"Unknown puzzle suite: {suite}. Choose from 'benchmark', 'levels', 'all'.")
