@@ -1128,12 +1128,14 @@ export function App() {
                     />
                   ))}
 
-                  {/* Row / column coordinates (A, B, C... across; 1, 2, 3... down) */}
+                  {/* Row / column coordinates (A, B, C... across; 1, 2, 3... down).
+                      Both grid lines are explicit: on an absolutely positioned grid child an omitted
+                      end line means "the grid's padding edge", not "span 1", which shifted the labels. */}
                   {Array.from({ length: gridSize }, (_, i) => (
                     <div
                       key={`col-${i}`}
                       className="board-axis-label board-axis-label--col"
-                      style={{ gridColumn: i + 1, gridRow: 1 }}
+                      style={{ gridColumn: `${i + 1} / ${i + 2}`, gridRow: "1 / 2" }}
                       aria-hidden="true"
                     >
                       {String.fromCharCode(65 + i)}
@@ -1143,7 +1145,7 @@ export function App() {
                     <div
                       key={`row-${i}`}
                       className="board-axis-label board-axis-label--row"
-                      style={{ gridColumn: 1, gridRow: i + 1 }}
+                      style={{ gridColumn: "1 / 2", gridRow: `${i + 1} / ${i + 2}` }}
                       aria-hidden="true"
                     >
                       {i + 1}
