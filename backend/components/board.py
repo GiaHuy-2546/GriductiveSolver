@@ -1,4 +1,4 @@
-from backend.Components.components import Cell, ClueValidationError
+from backend.components.components import Cell, ClueValidationError
 
 class Board:
     """Quản lý lưới N x N, chuyển đổi tọa độ và xác định các vùng (region)."""

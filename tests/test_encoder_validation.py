@@ -10,11 +10,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "experiments"))
 
 import benchmark_puzzles
-import puzzles
-from backend.Components.board import Board
-from backend.Components.components import Clue, ClueType, ClueValidationError, Status
+from backend import levels as puzzles
+from backend.components.board import Board
+from backend.components.components import Clue, ClueType, ClueValidationError, Status
 from backend.cnf_encoder import CNFEncoder
-from game import GameEngine, get_sample_3x3_puzzle
+from backend.game import GameEngine, get_sample_3x3_puzzle
 
 COORDS = [f"{c}{r}" for r in (1, 2, 3) for c in "ABC"]
 
@@ -96,6 +96,6 @@ def test_good_clues_encode_unchanged():
 
 def test_all_shipped_puzzles_validate():
     all_puzzles = puzzles.ALL_LEVELS + [get_sample_3x3_puzzle()] + benchmark_puzzles.get_all_benchmark_puzzles()
-    assert len(all_puzzles) == 9 + len(__import__("levels_new").NEW_LEVELS) + 1 + 12  # levels + sample + benchmark
+    assert len(all_puzzles) == 9 + len(puzzles.NEW_LEVELS) + 1 + 12  # levels + sample + benchmark
     for p in all_puzzles:
         GameEngine(p)  # không raise

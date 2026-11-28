@@ -9,8 +9,8 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from backend.Components.components import Classification
-from solver import (
+from backend.components.components import Classification
+from backend.solver import (
     VuongHaoSolver,
     check_entailment,
     dpll_solve,
@@ -118,7 +118,7 @@ def test_vuong_hao_direct_sequent_prove_and_entailment():
 
 
 def test_solver_wrapper_classes_solve_sample_puzzle():
-    from game import GameEngine, get_sample_3x3_puzzle
+    from backend.game import GameEngine, get_sample_3x3_puzzle
 
     engine = GameEngine(get_sample_3x3_puzzle(), heuristic="vuong_hao")
     run = engine.auto_solve_with_trace()
@@ -128,7 +128,7 @@ def test_solver_wrapper_classes_solve_sample_puzzle():
 
 
 def test_compare_algorithms_metrics_and_consistency():
-    from game import GameEngine, get_sample_3x3_puzzle
+    from backend.game import GameEngine, get_sample_3x3_puzzle
 
     engine = GameEngine(get_sample_3x3_puzzle())
     comparison = engine.compare_algorithms()

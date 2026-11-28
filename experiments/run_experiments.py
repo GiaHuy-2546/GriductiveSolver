@@ -36,7 +36,7 @@ if PROJECT_ROOT not in sys.path:
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-from game import GameEngine
+from backend.game import GameEngine
 import benchmark_puzzles
 
 

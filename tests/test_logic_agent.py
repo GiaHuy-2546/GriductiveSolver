@@ -6,11 +6,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import puzzles
-import solver
-from backend.Components.components import Classification, Status, StopReason
-from game import GameEngine, get_sample_3x3_puzzle
-from level_check import check_level, count_solutions
+from backend import levels as puzzles
+from backend import solver
+from backend.components.components import Classification, Status, StopReason
+from backend.game import GameEngine, get_sample_3x3_puzzle
+from backend.level_check import check_level, count_solutions
 
 
 def test_levels_unique_and_no_guess():

@@ -1,4 +1,4 @@
-"""Tests cho thư viện màn chơi (puzzles.ALL_LEVELS). Chạy: python -m pytest tests/"""
+"""Tests cho thư viện màn chơi (backend.levels.ALL_LEVELS). Chạy: python -m pytest tests/"""
 
 import functools
 import os
@@ -8,11 +8,34 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
 
-import puzzles
-from backend.Components.components import Status
-from game import GameEngine
-from level_check import check_level, hardness
-from tools.levelgen.targets import accept_fn
+from backend import levels as puzzles
+from backend.components.components import Status
+from backend.game import GameEngine
+from backend.level_check import check_level, hardness
+
+# Difficulty windows per tier (used to verify generated campaign level labels)
+_TIER_WINDOWS = {
+    "easy":      ((1.12, 1.30), (0.10, 0.30), (0, 0), (2.0, 3.4)),
+    "medium":    ((1.10, 1.40), (0.10, 0.36), (0, 1), (2.0, 3.4)),
+    "hard":      ((1.30, 1.52), (0.27, 0.42), (0, 2), (2.0, 3.4)),
+    "nightmare": ((1.10, 1.30), (0.10, 0.30), (0, 0), (2.5, 3.6)),
+}
+_TIER_WINDOWS_3X3 = {
+    "hard":      ((1.25, 1.55), (0.25, 0.50), (0, 2), (1.6, 3.4)),
+    "nightmare": ((1.10, 1.35), (0.10, 0.35), (0, 0), (1.8, 3.6)),
+}
+
+
+def accept_fn(tier: str, size: int):
+    (m0, m1), (g0, g1), (n0, n1), (w0, w1) = (_TIER_WINDOWS_3X3 if size == 3 and tier in _TIER_WINDOWS_3X3 else _TIER_WINDOWS)[tier]
+
+    def out(x, lo, hi):
+        return max(0.0, lo - x, x - hi)
+
+    def accept(h, p):
+        dist = out(h["mean_easiest"], m0, m1) * 3 + out(h["ge2"], g0, g1) * 2 + out(h["n3"], n0, n1) * 0.25 + out(h["mean_width"], w0, w1) * 0.3
+        return -dist, dist == 0
+    return accept
 
 LEVELS = puzzles.ALL_LEVELS
 NEW_IDS = ["level_4_3x3", "level_5_3x3", "level_6_4x4", "level_7_4x4", "level_8_5x5", "level_9_5x5"]

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import time
 from typing import Optional
 
-from backend.Components.components import Classification, Clue, ClueType, Status
+from backend.components.components import Classification, Clue, ClueType, Status
 from backend.cnf_encoder import CNFEncoder
 
 

@@ -13,9 +13,9 @@ import time
 import tracemalloc
 from dataclasses import dataclass, field
 from typing import Callable, Optional
-import solver
-from backend.Components.board import Board
-from backend.Components.components import (
+from backend import solver
+from backend.components.board import Board
+from backend.components.components import (
     Cell,
     Character,
     Classification,

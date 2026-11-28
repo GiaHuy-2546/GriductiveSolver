@@ -9,8 +9,8 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from backend.Components.board import Board
-from backend.Components.components import Clue, ClueType, ClueValidationError, Status
+from backend.components.board import Board
+from backend.components.components import Clue, ClueType, ClueValidationError, Status
 from backend.cnf_encoder import CNFEncoder
 
 BOARD = Board(3)

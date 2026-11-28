@@ -12,7 +12,7 @@ Dự án được xây dựng theo yêu cầu Đồ án 2 môn **Cơ sở Trí t
    - **Màn 1: Tân binh (3x3 - 9 cư dân):** Làm quen với mạng lưới manh mối cơ bản.
    - **Màn 2: Thám tử tập sự (4x4 - 16 nghi phạm):** Mạng lưới ràng buộc phức tạp hơn.
    - **Màn 3: Đại án thành phố (5x5 - 25 nghi phạm):** Bàn lớn nhất, bao trùm cả thành phố.
-   - Có 30 màn: 9 màn Basic/Easy ban đầu (id 1-9) và 21 màn **kiểu game gốc** (id 10-30, sinh bởi `tools/levelgen`, đóng gói trong `levels_new.py`): 3x3, 4x4, 5x5 × 4 bậc: Easy (id 10-12), Medium (13-18), Hard (19-24, giống thứ Sáu/Bảy của game gốc), Nightmare (25-30, giống Chủ nhật: nhiều tội phạm ~65-80%, bước suy luận rộng, vẫn nhẹ). Mỗi màn chỉ có **1 thẻ mở sẵn** (có manh mối thật), khoảng 45-50% thẻ là *chuyện phiếm* (không có thông tin), mọi nhân vật có **nghề nghiệp**, manh mối viết theo mẫu câu của game gốc (hàng xóm, hàng/cột, giữa, nằm cạnh, chẵn/lẻ, 'chỉ một trong…', chung hàng xóm…), mỗi màn một chủ đề chuyện phiếm. Độ khó hiệu chỉnh theo tuần của game gốc (`analysis/original_week_analysis.md`, đo bằng `level_check.hardness()`: mean_easiest 1.1-1.5, n3 ≤ 3). Tái tạo màn: `py -m tools.levelgen.gen --size 4 --tier medium --theme rap_chieu --seed 1` rồi `py -m tools.levelgen.assemble`.
+   - Có 30 màn: 9 màn Basic/Easy ban đầu (id 1-9, `backend/levels/classic.py`) và 21 màn **kiểu game gốc** (id 10-30, `backend/levels/campaign.py`): 3x3, 4x4, 5x5 × 4 bậc: Easy (id 10-12), Medium (13-18), Hard (19-24, giống thứ Sáu/Bảy của game gốc), Nightmare (25-30, giống Chủ nhật: nhiều tội phạm ~65-80%, bước suy luận rộng, vẫn nhẹ). Mỗi màn chỉ có **1 thẻ mở sẵn** (có manh mối thật), khoảng 45-50% thẻ là *chuyện phiếm* (không có thông tin), mọi nhân vật có **nghề nghiệp**, manh mối viết theo mẫu câu của game gốc (hàng xóm, hàng/cột, giữa, nằm cạnh, chẵn/lẻ, 'chỉ một trong…', chung hàng xóm…), mỗi màn một chủ đề chuyện phiếm. Độ khó đo bằng `backend.level_check.hardness()`.
 2. **Quy tắc lật bài:**
    - Ban đầu chỉ có 1 vài thẻ bài được lật ngửa công khai (`Public Knowledge Base`). Các thẻ còn lại đều úp mặt.
    - Người chơi chọn một thẻ chưa mở và đưa ra phán đoán: **TỘI PHẠM** hoặc **VÔ TỘI**.
@@ -66,9 +66,13 @@ Kiến trúc phân tách rành mạch hai vai trò độc lập theo đúng đ�
 
 ```
 GriductiveSolver/
-├── backend/                  # Cốt lõi logic AI & Mã hóa CNF
-│   ├── Components/           # Board, Cell, Character, Clue, Status
-│   └── cnf_encoder.py        # Chuyển đổi các dạng Clue sang CNF clauses
+├── backend/                  # Cốt lõi logic AI, Game Engine & Dữ liệu màn chơi
+│   ├── components/           # Board, Cell, Character, Clue, Status
+│   ├── levels/               # Thư viện 30 màn chơi (classic.py: 1-9, campaign.py: 10-30)
+│   ├── cnf_encoder.py        # Chuyển đổi các dạng Clue sang CNF clauses
+│   ├── game.py               # GameEngine (Phần 4.1) & LogicAgent: phân loại, trace, lý do dừng (Phần 4.4)
+│   ├── solver.py             # Thuật toán giải SAT DPLL, Vương Hạo, heuristic & suy diễn hệ quả
+│   └── level_check.py        # Kiểm tra màn chơi: hợp lệ, đáp án duy nhất, giải được không đoán mò
 ├── frontend/                 # Giao diện người dùng Web (React + Vite + TS)
 │   ├── public/avatars/       # 25 ảnh đại diện nhân vật chất lượng cao
 │   ├── src/
@@ -77,17 +81,13 @@ GriductiveSolver/
 │   │   ├── styles/           # Design tokens, màu sắc light/dark
 │   │   └── App.tsx           # Luồng ứng dụng chính
 │   └── vercel.json           # Cấu hình rewrite cho Vercel SPA
-├── game.py                   # GameEngine (Phần 4.1) & LogicAgent: phân loại, trace, lý do dừng (Phần 4.4)
-├── solver.py                 # Thuật toán giải SAT DPLL, Vương Hạo, heuristic chọn biến & suy diễn hệ quả
-├── level_check.py            # Kiểm tra màn chơi: hợp lệ, đáp án duy nhất, giải được không đoán mò
 ├── experiments/              # Bộ thực nghiệm & Benchmark tự động (Phần 4.5)
 │   ├── benchmark_puzzles.py  # 12 câu đố benchmark chuẩn (5x 3x3, 5x 4x4, 2x 5x5 stress cases)
 │   ├── run_experiments.py    # Runner thực nghiệm đo 6 nhóm chỉ số và ma trận so sánh
 │   └── results/              # Kết quả thực nghiệm (.csv)
 ├── tests/                    # pytest: encoder, DPLL, Logic Agent, kiểm tra tham số clue
-├── puzzles.py                # Thư viện câu đố đa cấp độ (3x3, 4x4, 5x5) đã kiểm chứng
+├── main.py                   # Khởi chạy nhanh toàn bộ game trên máy cá nhân (Backend + Frontend)
 ├── server.py                 # FastAPI Web Server REST API
-├── main.py                   # Demo dòng lệnh: trace suy diễn, lý do dừng, chỉ số
 ├── requirements.txt          # Thư viện Python phụ thuộc
 ├── requirements-dev.txt      # Thư viện chạy test (pytest)
 ├── DEPLOYMENT.md             # Hướng dẫn chi tiết triển khai Render & Vercel
@@ -98,7 +98,15 @@ GriductiveSolver/
 
 ## 🚀 Hướng dẫn Cài đặt & Chạy cục bộ (Local)
 
-### 1. Khởi động Backend Python (Cổng 8000)
+### Cách 1: Chạy nhanh toàn bộ game bằng 1 lệnh
+```bash
+pip install -r requirements.txt
+python main.py
+```
+> Tự động cài dependencies frontend (nếu thiếu), khởi động Backend (`http://127.0.0.1:8000`) + Frontend (`http://localhost:5173`) và mở trình duyệt để chơi ngay.
+
+### Cách 2: Chạy tách riêng Backend & Frontend
+#### 1. Khởi động Backend Python (Cổng 8000)
 Mở một Terminal tại thư mục gốc:
 ```bash
 # Cài đặt thư viện phụ thuộc
@@ -110,7 +118,7 @@ python server.py
 > Server API sẵn sàng tại: `http://localhost:8000`  
 > Tài liệu Swagger UI: `http://localhost:8000/docs`
 
-### 2. Khởi động Frontend React (Cổng 5173)
+#### 2. Khởi động Frontend React (Cổng 5173)
 Mở một Terminal thứ hai:
 ```bash
 cd frontend
@@ -125,11 +133,11 @@ npm run dev
 
 ```bash
 # Demo dòng lệnh: uniqueness, phân loại ô, hint, trace từng bước, lý do dừng, chỉ số
-python main.py                        # level_1_3x3
-python main.py level_3_5x5 --wave --heuristic moms
+python main.py --cli                  # level_1_3x3
+python main.py --cli level_3_5x5 --wave --heuristic moms
 
 # Kiểm tra màn chơi (mã thoát 1 nếu có màn không đạt); --bench thêm puzzle benchmark
-python level_check.py --bench
+python -m backend.level_check --bench
 
 # Test
 pip install -r requirements-dev.txt

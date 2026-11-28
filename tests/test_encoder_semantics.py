@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from backend.Components.components import Clue, ClueType, Status
+from backend.components.components import Clue, ClueType, Status
 from backend.cnf_encoder import CNFEncoder
 
 COORDS = [f"{c}{r}" for r in (1, 2, 3) for c in "ABC"]

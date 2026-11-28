@@ -21,8 +21,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from backend.Components.components import Status
-from puzzles import get_level_1_3x3, get_level_2_4x4, get_level_3_5x5, ALL_LEVELS
+from backend.components.components import Status
+from backend.levels import get_level_1_3x3, get_level_2_4x4, get_level_3_5x5, ALL_LEVELS
 
 # =============================================================================
 # 3x3 PUZZLES (5 PUZZLES)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 import itertools
 import math
-from backend.Components.components import Clue, ClueType, ClueValidationError, Status
+from backend.components.components import Clue, ClueType, ClueValidationError, Status
 
 
 class CNFEncoder:

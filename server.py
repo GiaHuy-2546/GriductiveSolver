@@ -17,9 +17,9 @@ import time
 import uuid
 import os
 
-from game import GameEngine, Status
-from backend.Components.components import StopReason
-import puzzles
+from backend.game import GameEngine, Status
+from backend.components.components import StopReason
+from backend import levels as puzzles
 
 _shutdown_event = threading.Event()
 

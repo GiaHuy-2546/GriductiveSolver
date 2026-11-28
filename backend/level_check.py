@@ -9,17 +9,22 @@ Với mỗi puzzle kiểm tra:
 2. matches_hidden    : đáp án duy nhất đó trùng đáp án ẩn trong dữ liệu puzzle.
 3. no_guess_solvable : Logic Agent giải xong chỉ bằng suy diễn (stop_reason == SOLVED).
 
-Chạy:  python level_check.py [--bench] [--hard]   (mọi level + puzzle mẫu; --bench thêm puzzle benchmark;
+Chạy:  python -m backend.level_check [--bench] [--hard]   (mọi level + puzzle mẫu; --bench thêm puzzle benchmark;
        --hard thêm cột hard = số clue trung bình cần ghép ở bước dễ nhất, 1.0 = luôn đủ 1 clue)
 Mã thoát 1 nếu có màn không đạt.
 """
 
+import os
 import sys
 
-import puzzles
-import solver
-from backend.Components.components import ClueValidationError, Status
-from game import GameEngine, get_sample_3x3_puzzle
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from backend import levels as puzzles
+from backend import solver
+from backend.components.components import ClueValidationError, Status
+from backend.game import GameEngine, get_sample_3x3_puzzle
 
 
 def count_solutions(puzzle: dict, limit: int = 2,
@@ -135,7 +140,7 @@ def _hard_cols(puzzle: dict) -> str:
 def main() -> int:
     targets = list(puzzles.ALL_LEVELS) + [get_sample_3x3_puzzle()]
     if "--bench" in sys.argv:  # thêm các puzzle benchmark của experiments/
-        sys.path.insert(0, "experiments")
+        sys.path.insert(0, os.path.join(PROJECT_ROOT, "experiments"))
         import benchmark_puzzles
         targets += benchmark_puzzles.get_all_benchmark_puzzles()
     show_hard = "--hard" in sys.argv   # thêm cột độ khó (chậm hơn: tính tập clue tối thiểu mỗi bước)

@@ -11,9 +11,9 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import solver
-from backend.Components.board import Board
-from backend.Components.components import Clue, ClueType, Status
+from backend import solver
+from backend.components.board import Board
+from backend.components.components import Clue, ClueType, Status
 from backend.cnf_encoder import CNFEncoder
 
 CRIM, INNO = Status.CRIMINAL, Status.INNOCENT
