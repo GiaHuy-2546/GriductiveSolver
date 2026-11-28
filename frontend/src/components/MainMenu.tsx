@@ -29,7 +29,7 @@ interface MainMenuProps {
   currentLevelId: string;
   levels: LevelInfo[];
   onSelectLevel: (levelId: string) => void;
-  onPlay: () => void;
+  onPlay: (levelId?: string) => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   lang: "vi" | "en";
@@ -691,8 +691,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onSelectLevel(lvl.id);
-                        onPlay();
+                        onPlay(lvl.id);
                       }}
                       style={{
                         display: "inline-flex",
@@ -883,7 +882,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         {/* Play Button */}
         <button
           type="button"
-          onClick={onPlay}
+          onClick={() => onPlay()}
           style={{
             display: "flex",
             alignItems: "center",

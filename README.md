@@ -132,10 +132,6 @@ npm run dev
 ## 🧠 Logic Agent, kiểm tra màn chơi & test (Phần 4.2 – 4.4)
 
 ```bash
-# Demo dòng lệnh: uniqueness, phân loại ô, hint, trace từng bước, lý do dừng, chỉ số
-python main.py --cli                  # level_1_3x3
-python main.py --cli level_3_5x5 --wave --heuristic moms
-
 # Kiểm tra màn chơi (mã thoát 1 nếu có màn không đạt); --bench thêm puzzle benchmark
 python -m backend.level_check --bench
 

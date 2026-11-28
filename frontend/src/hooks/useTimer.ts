@@ -2,11 +2,21 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * Elapsed milliseconds while `running` is true. Pausing keeps the value.
+ * Changing `resetKey` resets elapsed time back to 0.
  * Uses performance.now() differences so background tabs do not drift.
  */
-export function useTimer(running: boolean, initialMs = 0): number {
-  const [elapsedMs, setElapsedMs] = useState(initialMs);
-  const elapsedRef = useRef(initialMs);
+export function useTimer(running: boolean, resetKey: string | number = 0): number {
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const elapsedRef = useRef(0);
+  const activeKeyRef = useRef(resetKey);
+
+  useEffect(() => {
+    if (activeKeyRef.current !== resetKey) {
+      activeKeyRef.current = resetKey;
+      elapsedRef.current = 0;
+      setElapsedMs(0);
+    }
+  }, [resetKey]);
 
   useEffect(() => {
     if (!running) return;
@@ -21,11 +31,13 @@ export function useTimer(running: boolean, initialMs = 0): number {
 
     return () => {
       window.clearInterval(id);
-      elapsedRef.current = base + (performance.now() - startedAt);
+      if (activeKeyRef.current === resetKey) {
+        elapsedRef.current = base + (performance.now() - startedAt);
+      }
     };
-  }, [running]);
+  }, [running, resetKey]);
 
-  return elapsedMs;
+  return activeKeyRef.current !== resetKey ? 0 : elapsedMs;
 }
 
 /** 83_000 -> "01:23" */

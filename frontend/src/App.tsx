@@ -183,9 +183,10 @@ export function App() {
     } catch {}
   }, [settings]);
 
-  // Timer: runs only while in game and not won
+  // Timer: runs only while in game and not won; resets when switching to a different level or restarting
+  const [timerResetKey, setTimerResetKey] = useState(0);
   const isPlaying = Boolean(currentView === "playing" && gameState && !gameState.is_won && !loading);
-  const timerMs = useTimer(isPlaying);
+  const timerMs = useTimer(isPlaying, timerResetKey);
 
   // Show a toast message with auto-dismiss
   const showToast = useCallback((msg: ToastMessage, duration = 4000) => {
@@ -267,9 +268,13 @@ export function App() {
     }
   }, [gameState.is_won, gameState.level_id]);
 
-  // Select level
+  // Select level (keeps active progress & timer if clicking the level already being played)
   const handleSelectLevel = async (levelId: string) => {
     sound.playClick();
+    if (levelId === gameState.level_id) {
+      setCurrentLevelId(levelId);
+      return;
+    }
     if (demo.active) demo.stop();
     const updated = savePlayedLevel(levelId);
     setPlayedLevels(new Set(updated));
@@ -280,6 +285,7 @@ export function App() {
       if (resp && resp.state) {
         setGameState(resp.state);
       }
+      setTimerResetKey((k) => k + 1);
       setVerdictModalCell(null);
       setHighlightedCoords([]);
       setActiveClueId(null);
@@ -297,12 +303,13 @@ export function App() {
   };
 
   // Safe Start Game from Menu (ensures server session level perfectly matches chosen level)
-  const handleStartGame = async () => {
+  const handleStartGame = async (targetLevelId?: string) => {
     sound.playClick();
-    const updated = savePlayedLevel(currentLevelId);
+    const targetId = targetLevelId || currentLevelId;
+    const updated = savePlayedLevel(targetId);
     setPlayedLevels(new Set(updated));
-    if (gameState.level_id !== currentLevelId) {
-      await handleSelectLevel(currentLevelId);
+    if (gameState.level_id !== targetId) {
+      await handleSelectLevel(targetId);
     }
     setCurrentView("playing");
   };
@@ -594,6 +601,7 @@ export function App() {
     try {
       const resp = await api.restartGame();
       setGameState(resp.state);
+      setTimerResetKey((k) => k + 1);
       setVerdictModalCell(null);
       setHighlightedCoords([]);
       setActiveClueId(null);
@@ -622,6 +630,7 @@ export function App() {
       if (demo.active) demo.stop();
       const resp = await api.createNewSession(currentLevelId);
       setGameState(resp.state);
+      setTimerResetKey((k) => k + 1);
       setVerdictModalCell(null);
       setActiveHintTarget(null);
       setHighlightedCoords([]);
@@ -794,6 +803,7 @@ export function App() {
     try {
       const resp = await api.restartGame();
       setGameState(resp.state);
+      setTimerResetKey((k) => k + 1);
       setCellMarks({});
       setDimmedClueCoords(new Set());
       demo.rewind();
