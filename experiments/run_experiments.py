@@ -19,10 +19,10 @@ Features:
 import argparse
 import csv
 import math
+import multiprocessing
 import os
 import statistics
 import sys
-import threading
 import time
 from typing import Optional
 
@@ -158,6 +158,58 @@ def _build_fallback_result(
     }
 
 
+def _worker_main(conn) -> None:
+    """
+    Tiến trình con thực thi solver. Mỗi lượt chạy gửi về một thông điệp để tiến trình cha
+    áp giới hạn thời gian cho từng lượt và kill hẳn solver nếu quá hạn.
+    """
+    conn.send(("ready", None))
+    while True:
+        puzzle_data, heuristic, wave_mode, repeats = conn.recv()
+        try:
+            engine = GameEngine(puzzle_data, heuristic=heuristic)
+            metrics = engine.solve_with_metrics(heuristic=heuristic, wave_mode=wave_mode)
+            conn.send(("first", metrics))
+            if metrics.get("solved", False):
+                for _ in range(repeats - 1):
+                    eng = GameEngine(puzzle_data, heuristic=heuristic)
+                    t0 = time.perf_counter()
+                    eng.logic_agent.run(eng._reveal, wave_mode=wave_mode, skip_explain=True)
+                    t_tot = (time.perf_counter() - t0) * 1000.0
+                    t_solv = eng.logic_agent.dpll.cumulative_stats.runtime * 1000.0
+                    conn.send(("repeat", (t_tot, t_solv)))
+            conn.send(("done", None))
+        except Exception as exc:
+            conn.send(("error", f"{type(exc).__name__}: {exc}"))
+
+
+class _SolverWorker:
+    """Giữ một tiến trình con dùng lại giữa các puzzle; chỉ khởi động lại sau timeout/crash."""
+
+    def __init__(self):
+        self.process = None
+        self.conn = None
+
+    def ensure_started(self):
+        if self.process is not None and self.process.is_alive():
+            return
+        self.conn, child_conn = multiprocessing.Pipe()
+        self.process = multiprocessing.Process(target=_worker_main, args=(child_conn,), daemon=True)
+        self.process.start()
+        child_conn.close()
+        self.conn.recv()  # chờ "ready": thời gian khởi động không tính vào timeout
+
+    def stop(self):
+        if self.process is not None:
+            self.process.kill()
+            self.process.join()
+            self.conn.close()
+            self.process = None
+
+
+_WORKER = _SolverWorker()
+
+
 def run_single_puzzle_benchmark(
     puzzle_data: dict,
     heuristic: str = "min_var",
@@ -168,54 +220,56 @@ def run_single_puzzle_benchmark(
     """
     Executes a puzzle benchmark with multi-run repetition for stable timing metrics.
     Handles solvable puzzles, failure cases (Contradiction, Stuck), and Watchdog Timeouts.
+    The timeout applies to each run; a timed-out or crashed run still yields a row.
     Guarantees 100% adherence to CANONICAL_FIELDNAMES.
     """
     # Check for forced timeout simulation
     if puzzle_data.get("_force_timeout"):
         timeout_seconds = 0.00001
 
-    # First run: capture full metrics and state
-    result_box: dict[str, Optional[dict]] = {"data": None, "error": None}
+    raw_res = None
+    total_times_ms: list[float] = []
+    solver_times_ms: list[float] = []
+    failure = None  # (status, message)
 
-    def target():
-        try:
-            engine = GameEngine(puzzle_data, heuristic=heuristic)
-            metrics = engine.solve_with_metrics(heuristic=heuristic, wave_mode=wave_mode)
-            result_box["data"] = metrics
-        except Exception as exc:
-            result_box["error"] = str(exc)
-
-    worker = threading.Thread(target=target)
-    worker.daemon = True
+    _WORKER.ensure_started()
     start_t = time.perf_counter()
-    worker.start()
-    worker.join(timeout=timeout_seconds)
-    elapsed = time.perf_counter() - start_t
+    try:
+        _WORKER.conn.send((puzzle_data, heuristic, wave_mode, repeats))
+        while True:
+            if not _WORKER.conn.poll(timeout_seconds):
+                failure = ("TIMEOUT", f"Hết thời gian sau {timeout_seconds}s (Watchdog Timeout)")
+                _WORKER.stop()
+                break
+            kind, payload = _WORKER.conn.recv()
+            if kind == "first":
+                raw_res = payload
+                total_times_ms.append(payload["total_runtime_ms"])
+                solver_times_ms.append(payload["solver_runtime_ms"])
+            elif kind == "repeat":
+                total_times_ms.append(payload[0])
+                solver_times_ms.append(payload[1])
+            elif kind == "error":
+                failure = ("FAILED", payload)
+                break
+            else:
+                break
+    except (EOFError, OSError) as exc:
+        failure = ("FAILED", f"Tiến trình solver dừng đột ngột: {type(exc).__name__}")
+        _WORKER.stop()
 
-    if worker.is_alive():
+    if failure is not None:
         return _build_fallback_result(
             puzzle_data=puzzle_data,
             heuristic=heuristic,
             wave_mode=wave_mode,
-            status="TIMEOUT",
-            error_msg=f"Hết thời gian sau {timeout_seconds}s (Watchdog Timeout)",
-            elapsed=elapsed,
+            status=failure[0],
+            error_msg=failure[1],
+            elapsed=time.perf_counter() - start_t,
             timeout_seconds=timeout_seconds,
             repeats=repeats,
         )
 
-    if result_box["error"] is not None:
-        return _build_fallback_result(
-            puzzle_data=puzzle_data,
-            heuristic=heuristic,
-            wave_mode=wave_mode,
-            status="FAILED",
-            error_msg=result_box["error"],
-            elapsed=elapsed,
-            repeats=repeats,
-        )
-
-    raw_res = result_box["data"]
     is_solved = raw_res.get("solved", False)
     stop_reason = raw_res.get("stop_reason", "UNKNOWN")
 
@@ -232,20 +286,6 @@ def run_single_puzzle_benchmark(
     else:
         status = "INCOMPLETE"
         error_msg = f"Dừng vì: {stop_reason}"
-
-    # If puzzle is solvable and repeats > 1, repeat execution to get statistically robust timings
-    total_times_ms = [raw_res.get("total_runtime_ms", elapsed * 1000.0)]
-    solver_times_ms = [raw_res.get("solver_runtime_ms", 0.0)]
-
-    if is_solved and repeats > 1:
-        for _ in range(repeats - 1):
-            eng = GameEngine(puzzle_data, heuristic=heuristic)
-            t0 = time.perf_counter()
-            r = eng.logic_agent.run(eng._reveal, wave_mode=wave_mode, skip_explain=True)
-            t_tot = (time.perf_counter() - t0) * 1000.0
-            t_solv = eng.logic_agent.dpll.cumulative_stats.runtime * 1000.0
-            total_times_ms.append(t_tot)
-            solver_times_ms.append(t_solv)
 
     mean_total_ms = round(statistics.mean(total_times_ms), 3)
     std_total_ms = round(statistics.stdev(total_times_ms), 3) if len(total_times_ms) > 1 else 0.0
@@ -311,7 +351,7 @@ def export_to_csv(results: list[dict], filepath: str, fieldnames: list[str] = CA
         for r in results:
             row = {k: r.get(k, "") for k in fieldnames}
             writer.writerow(row)
-    print(f"-> Đã ghi {len(results)} dòng ra: {os.path.relpath(filepath, PROJECT_ROOT)}")
+    print(f"-> Đã ghi {len(results)} dòng ra: {filepath}")
 
 
 def run_benchmark_suite(
@@ -489,7 +529,36 @@ def export_latex_tables(all_results: list[dict], output_path: str):
     print(f"-> Đã xuất mã nguồn bảng biểu LaTeX đồng bộ ra: {os.path.relpath(output_path, PROJECT_ROOT)}")
 
 
+# 5 cấu hình so sánh: (heuristic, wave_mode, tên file CSV)
+COMPARISON_CONFIGS = [
+    ("min_var", False, "baseline_step.csv"),
+    ("moms", False, "heuristic_moms.csv"),
+    ("min_var", True, "mode_wave.csv"),
+    ("vuong_hao", False, "algo_vuong_hao.csv"),
+    ("vuong_hao", True, "algo_vuong_hao_wave.csv"),
+]
+
+
+def run_comparison_matrix(puzzles: list[dict], suite: str, timeout: float, repeats: int,
+                          output_dir: str = RESULTS_DIR) -> list[dict]:
+    """
+    Chạy đủ 5 cấu hình trên một bộ puzzle. Bộ khác 'benchmark' có tiền tố tên bộ ở tên file
+    để không ghi đè lẫn nhau. Mọi dòng (kể cả TIMEOUT/FAILED) đều được ghi.
+    """
+    prefix = "" if suite == "benchmark" else f"{suite}_"
+    all_results: list[dict] = []
+    for heuristic, wave_mode, filename in COMPARISON_CONFIGS:
+        res = run_benchmark_suite(puzzles, heuristic=heuristic, wave_mode=wave_mode, timeout=timeout, repeats=repeats)
+        export_to_csv(res, os.path.join(output_dir, prefix + filename))
+        all_results.extend(res)
+    combined = "all_comparisons.csv" if suite == "benchmark" else f"{suite}_comparisons.csv"
+    export_to_csv(all_results, os.path.join(output_dir, combined))
+    return all_results
+
+
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     parser = argparse.ArgumentParser(description="Griductive Benchmark & Experiments Runner (Section 4.5)")
     parser.add_argument("--algorithm", "--heuristic", dest="heuristic",
                         choices=["min_var", "moms", "vuong_hao", "all"], default="min_var",
@@ -518,58 +587,22 @@ def main():
 
     if args.all_comparisons:
         print("\n>>> BẮT ĐẦU CHẠY TOÀN BỘ MA TRẬN SO SÁNH (ALL COMPARISONS) <<<")
-        # 1. Baseline: DPLL min_var + step
-        res_base = run_benchmark_suite(selected_puzzles, heuristic="min_var", wave_mode=False, timeout=args.timeout, repeats=args.repeats)
-        export_to_csv(res_base, "baseline_step.csv")
+        all_results = run_comparison_matrix(selected_puzzles, args.suite, args.timeout, args.repeats)
 
-        # 2. Heuristic MOMs: DPLL moms + step
-        res_moms = run_benchmark_suite(selected_puzzles, heuristic="moms", wave_mode=False, timeout=args.timeout, repeats=args.repeats)
-        export_to_csv(res_moms, "heuristic_moms.csv")
-
-        # 3. Deduction Mode: DPLL min_var + wave
-        res_wave = run_benchmark_suite(selected_puzzles, heuristic="min_var", wave_mode=True, timeout=args.timeout, repeats=args.repeats)
-        export_to_csv(res_wave, "mode_wave.csv")
-
-        # 4. Vương Hạo (Wang's Algorithm): vuong_hao + step
-        res_vh = run_benchmark_suite(selected_puzzles, heuristic="vuong_hao", wave_mode=False, timeout=args.timeout, repeats=args.repeats)
-        export_to_csv(res_vh, "algo_vuong_hao.csv")
-
-        # 5. Vương Hạo (Wang's Algorithm): vuong_hao + wave
-        res_vh_wave = run_benchmark_suite(selected_puzzles, heuristic="vuong_hao", wave_mode=True, timeout=args.timeout, repeats=args.repeats)
-        export_to_csv(res_vh_wave, "algo_vuong_hao_wave.csv")
-
-        # Combine all for comprehensive analysis
-        all_results = res_base + res_moms + res_wave + res_vh + res_vh_wave
-        export_to_csv(all_results, "all_comparisons.csv")
-
-        # Also run 30 official game levels if we ran benchmark suite
+        # Bộ benchmark kéo theo ma trận trên 30 màn chơi chính thức
         if args.suite == "benchmark":
             print("\n>>> ĐANG CHẠY THỰC NGHIỆM TRÊN 30 MÀN CHƠI CHÍNH THỨC CỦA GAME (LEVEL 1..30) <<<")
-            levels_puzzles = benchmark_puzzles.get_puzzles_by_suite("levels")
-            res_levels_base = run_benchmark_suite(levels_puzzles, heuristic="min_var", wave_mode=False, timeout=args.timeout, repeats=args.repeats)
-            export_to_csv(res_levels_base, "levels_baseline_step.csv")
+            run_comparison_matrix(benchmark_puzzles.get_puzzles_by_suite("levels"), "levels",
+                                  args.timeout, args.repeats)
 
-            res_levels_wave = run_benchmark_suite(levels_puzzles, heuristic="min_var", wave_mode=True, timeout=args.timeout, repeats=args.repeats)
-            export_to_csv(res_levels_wave, "levels_mode_wave.csv")
-
-            export_to_csv(res_levels_base + res_levels_wave, "levels_comparisons.csv")
-
-        # Export LaTeX tables only if requested
+        # Export LaTeX tables only if requested (chú thích bảng viết cho bộ benchmark)
         if args.export_latex:
-            latex_path = os.path.join(RESULTS_DIR, "experiments_tables.tex")
-            export_latex_tables(all_results, latex_path, levels_results=res_levels_base if args.suite == "benchmark" else None)
+            if args.suite == "benchmark":
+                export_latex_tables(all_results, os.path.join(RESULTS_DIR, "experiments_tables.tex"))
+            else:
+                print("[!] Bỏ qua --export-latex: bảng LaTeX chỉ hỗ trợ bộ 'benchmark'.")
 
         print("\n[SUCCESS] HOÀN TẤT TOÀN BỘ THỰC NGHIỆM!")
-        print("Các tệp kết quả đã được lưu trong experiments/results/:")
-        print("  - baseline_step.csv (12 benchmark + 3 ca thất bại)")
-        print("  - heuristic_moms.csv")
-        print("  - mode_wave.csv")
-        print("  - algo_vuong_hao.csv")
-        print("  - algo_vuong_hao_wave.csv")
-        print("  - all_comparisons.csv")
-        print("  - levels_baseline_step.csv (30 màn chơi chính thức)")
-        print("  - levels_mode_wave.csv")
-        print("  - levels_comparisons.csv")
         return
 
     # Single configuration run
