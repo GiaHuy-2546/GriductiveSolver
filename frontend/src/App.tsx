@@ -126,6 +126,7 @@ export function App() {
   const [activeHintTarget, setActiveHintTarget] = useState<HintResponse | null>(null);
   const [isHintModalOpen, setIsHintModalOpen] = useState(false);
   const [isReviewingBoard, setIsReviewingBoard] = useState(false);
+  const [isReviewBannerDismissed, setIsReviewBannerDismissed] = useState(false);
 
   // Modals & Feedback
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -290,6 +291,7 @@ export function App() {
       setHighlightedCoords([]);
       setActiveClueId(null);
       setIsReviewingBoard(false);
+      setIsReviewBannerDismissed(false);
       setIsHintModalOpen(false);
       setHintData(null);
       setActiveHintTarget(null);
@@ -606,6 +608,7 @@ export function App() {
       setHighlightedCoords([]);
       setActiveClueId(null);
       setIsReviewingBoard(false);
+      setIsReviewBannerDismissed(false);
       setIsHintModalOpen(false);
       setHintData(null);
       setActiveHintTarget(null);
@@ -924,6 +927,8 @@ export function App() {
               setActiveHintTarget(null);
               setCurrentView("menu");
             }}
+            isWon={Boolean(gameState.is_won)}
+            onShowVictory={() => setIsReviewingBoard(false)}
             lang={settings.language}
             isBusy={isBusy || demo.busy}
           />
@@ -951,13 +956,11 @@ export function App() {
                 minWidth: 0,
                 minHeight: 0,
                 height: "100%",
-                overflowY: "auto",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                justifyContent: "safe center",
+                justifyContent: "center",
                 gap: "8px",
-                padding: "4px 0",
                 position: "relative",
               }}
             >
@@ -1013,7 +1016,7 @@ export function App() {
               )}
 
               {/* Board Review Banner when puzzle is won and reviewing */}
-              {gameState.is_won && isReviewingBoard && (
+              {gameState.is_won && isReviewingBoard && !isReviewBannerDismissed && (
                 <div
                   style={{
                     width: "100%",
@@ -1068,22 +1071,18 @@ export function App() {
                     )}
                     <button
                       type="button"
-                      onClick={() => setIsReviewingBoard(false)}
+                      onClick={() => setIsReviewBannerDismissed(true)}
+                      aria-label={settings.language === "vi" ? "Đóng thông báo" : "Dismiss"}
+                      title={settings.language === "vi" ? "Đóng thông báo" : "Dismiss"}
                       style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "4px",
-                        padding: "6px 10px",
-                        background: "var(--color-surface)",
-                        color: "var(--color-ink)",
-                        border: "1.5px solid var(--color-line)",
-                        borderRadius: "var(--radius-control)",
-                        fontWeight: 700,
-                        fontSize: "0.8rem",
+                        padding: "6px",
+                        borderRadius: "50%",
+                        color: "var(--color-ink-muted)",
+                        display: "grid",
+                        placeItems: "center",
                       }}
                     >
-                      <Trophy size={14} color="var(--color-positive)" />
-                      <span>{settings.language === "vi" ? "Xem thành tích" : "Victory Stats"}</span>
+                      <XIcon size={16} />
                     </button>
                   </div>
                 </div>

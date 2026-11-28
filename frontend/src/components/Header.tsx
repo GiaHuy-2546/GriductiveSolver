@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   BarChart2,
   MonitorPlay,
+  Trophy,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -37,6 +38,8 @@ interface HeaderProps {
   onOpenSettings: () => void;
   onOpenMenu: () => void;
   onBackToMenu: () => void;
+  isWon?: boolean;
+  onShowVictory?: () => void;
   lang: "vi" | "en";
   isBusy?: boolean;
 }
@@ -61,6 +64,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSettings,
   onOpenMenu,
   onBackToMenu,
+  isWon = false,
+  onShowVictory,
   lang,
   isBusy = false,
 }) => {
@@ -196,6 +201,32 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right Controls: Desktop Layout (Full buttons with text) */}
       <div className="header-desktop-actions">
+        {/* Victory Stats button (shown when puzzle is won) */}
+        {isWon && onShowVictory && (
+          <button
+            type="button"
+            onClick={onShowVictory}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "5px",
+              background: "var(--color-positive-bg)",
+              border: "1.5px solid var(--color-positive)",
+              padding: "var(--header-btn-padding, 6px 10px)",
+              borderRadius: "var(--radius-control)",
+              fontSize: "var(--header-btn-font, 0.8rem)",
+              fontWeight: 800,
+              color: "var(--color-positive)",
+            }}
+            title={lang === "vi" ? "Xem thành tích" : "Victory Stats"}
+          >
+            <Trophy size={16} color="var(--color-positive)" />
+            <span style={{ fontSize: "var(--header-btn-font, 0.78rem)" }}>
+              {lang === "vi" ? "Thành tích" : "Stats"}
+            </span>
+          </button>
+        )}
+
         {/* Mark mode toggle button */}
         {onToggleMarkMode && (
           <button
