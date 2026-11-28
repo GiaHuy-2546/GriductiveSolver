@@ -951,11 +951,13 @@ export function App() {
                 minWidth: 0,
                 minHeight: 0,
                 height: "100%",
+                overflowY: "auto",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                justifyContent: "center",
+                justifyContent: "safe center",
                 gap: "8px",
+                padding: "4px 0",
                 position: "relative",
               }}
             >
