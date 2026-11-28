@@ -96,6 +96,6 @@ def test_good_clues_encode_unchanged():
 
 def test_all_shipped_puzzles_validate():
     all_puzzles = puzzles.ALL_LEVELS + [get_sample_3x3_puzzle()] + benchmark_puzzles.get_all_benchmark_puzzles()
-    assert len(all_puzzles) == 9 + len(puzzles.NEW_LEVELS) + 1 + 12  # levels + sample + benchmark
+    assert len(all_puzzles) == 9 + len(puzzles.NEW_LEVELS) + 1 + 15  # levels + sample + benchmark (kèm 3 ca thất bại)
     for p in all_puzzles:
         GameEngine(p)  # không raise

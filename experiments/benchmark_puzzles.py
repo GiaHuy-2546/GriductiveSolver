@@ -262,6 +262,7 @@ def get_p_contradiction() -> dict:
     """Failure Case 1: Mâu thuẫn tiên đề trong KB ban đầu (Inconsistent KB -> CONTRADICTION)."""
     return {
         "id": "fail_contra",
+        "expect_contradiction": True,
         "name": "Thất bại: Mâu thuẫn logic (Contradiction)",
         "size": 3,
         "difficulty": "Invalid",

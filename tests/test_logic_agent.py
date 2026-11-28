@@ -64,6 +64,7 @@ def test_contradiction_when_kb_unsat():
                                   "region": ("row", 1), "description": "Hàng 1 có đúng 3 Criminal."}
     puzzle["cells"][0]["initially_revealed"] = True
     puzzle["cells"][1]["initially_revealed"] = True   # B1 INNOCENT mở sẵn -> mâu thuẫn với k=3
+    puzzle["expect_contradiction"] = True
     engine = GameEngine(puzzle)
     run = engine.auto_solve_with_trace()
     assert run.stop_reason == StopReason.CONTRADICTION

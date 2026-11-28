@@ -95,6 +95,13 @@ class LogicAgent:
         _, info = self.encoder.build_kb(self.revealed_clues, self.proved_statuses)
         return info["num_clauses"]
 
+    def kb_consistent(self) -> bool:
+        """KB công khai hiện tại còn thỏa được không (False = dữ liệu mâu thuẫn)."""
+        kb, info = self.encoder.build_kb(self.revealed_clues, self.proved_statuses)
+        num_vars = info["num_primary_vars"] + info.get("num_aux_vars", 0)
+        sat, _, _ = solver.dpll_solve(kb, num_vars, heuristic=self.dpll.heuristic)
+        return sat
+
     def query_status(self, coord: str) -> Classification:
         """Kiểm tra xem ô coord có bị ép buộc là CRIMINAL hoặc INNOCENT hay không."""
         if coord in self.proved_statuses:
@@ -180,7 +187,8 @@ class LogicAgent:
     def current_stop_reason(self) -> Optional[StopReason]:
         """Lý do agent sẽ dừng nếu chạy ngay bây giờ: xong / kẹt / mâu thuẫn; None nếu còn nước đi."""
         if not self.hidden_coords():
-            return StopReason.SOLVED
+            # Hết ô úp chưa đủ: KB cuối phải còn thỏa được
+            return StopReason.SOLVED if self.kb_consistent() else StopReason.CONTRADICTION
         cls = self.classify_all()
         if any(v == Classification.INCONSISTENT for v in cls.values()):
             return StopReason.CONTRADICTION
@@ -258,7 +266,7 @@ class LogicAgent:
 
         while True:
             if not self.hidden_coords():
-                result.stop_reason = StopReason.SOLVED
+                result.stop_reason = StopReason.SOLVED if self.kb_consistent() else StopReason.CONTRADICTION
                 result.final_classification = {}
                 break
             classification = self.classify_all()
@@ -323,6 +331,7 @@ class GameEngine:
         if heuristic is not None:
             self.heuristic = heuristic
         self.board = Board(puzzle_data["size"])
+        self._check_grid(puzzle_data["cells"])
         for item in puzzle_data["cells"]:
             self.board.name_to_coord[item["character"]["name"]] = item["coord"]
             self.board.profession_to_coords.setdefault(item["character"]["profession"], []).append(item["coord"])
@@ -361,11 +370,42 @@ class GameEngine:
                 proved_status=h_stat if is_rev else None
             )
 
+        # Chỉ puzzle cố ý mâu thuẫn (ca thất bại khi thực nghiệm) mới được bỏ qua kiểm tra
+        if not puzzle_data.get("expect_contradiction", False):
+            self._check_hidden_solution()
+
         # Khởi tạo LogicAgent độc lập và chỉ nạp dữ liệu công khai ban đầu
         self.logic_agent = LogicAgent(self.board.get_all_coords(), heuristic=self.heuristic)
         for cell in self.board.cells.values():
             if cell.is_revealed:
                 self.logic_agent.add_revealed_card(cell.coord, cell.proved_status, cell.clue)
+
+    def _check_grid(self, items: list[dict]):
+        """Mỗi ô của lưới phải được khai báo đúng một lần."""
+        expected = self.board.get_all_coords()
+        coords = [item["coord"] for item in items]
+        missing = [c for c in expected if c not in coords]
+        unknown = [c for c in coords if c not in expected]
+        duplicated = sorted({c for c in coords if coords.count(c) > 1})
+        if missing or unknown or duplicated:
+            raise ClueValidationError(
+                f"invalid board: missing cells {missing}, unknown cells {unknown}, duplicated cells {duplicated}"
+            )
+
+    def _check_hidden_solution(self):
+        """
+        Kiểm tra dữ liệu màn: đáp án ẩn phải thỏa mọi clue. Chỉ Game Engine làm việc này
+        (Logic Agent không nhận đáp án). Khi đã thỏa, mọi verdict agent chứng minh được
+        đều trùng đáp án ẩn.
+        """
+        solution = {coord: cell.hidden_status for coord, cell in self.board.cells.items()}
+        encoder = CNFEncoder(self.board.get_all_coords())
+        for coord, cell in self.board.cells.items():
+            kb, info = encoder.build_kb([cell.clue], solution)
+            num_vars = info["num_primary_vars"] + info.get("num_aux_vars", 0)
+            sat, _, _ = solver.dpll_solve(kb, num_vars, heuristic=self.heuristic)
+            if not sat:
+                raise ClueValidationError(f"[{cell.clue.id}] at {coord}: clue is false for the hidden solution")
 
     def restart(self):
         """Chơi lại từ trạng thái ban đầu."""
