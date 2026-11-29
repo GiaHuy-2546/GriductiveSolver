@@ -1,4 +1,4 @@
-# Griductive Solver — Phá Án Lưới Logic 🔍🕵️‍♂️
+# Griductive Solver
 
 **Griductive Solver** là một trò chơi giải đố suy diễn logic trên lưới tọa độ ($N \times N$), trong đó người chơi đóng vai thám tử để xác định danh tính bí mật của từng nhân vật — **Tội phạm (Criminal)** hay **Vô tội (Innocent)** — hoàn toàn dựa trên **suy luận logic mệnh đề (Propositional Logic)**, **mã hóa CNF** và thuật toán giải SAT **DPLL**, tuyệt đối không đoán mò (*No-guess deduction*).
 
@@ -6,7 +6,7 @@ Dự án được xây dựng theo yêu cầu Đồ án 2 môn **Cơ sở Trí t
 
 ---
 
-## 🎯 Gameplay & Luật chơi
+## Gameplay & Luật chơi
 
 1. **Bàn cờ $N \times N$:** Trò chơi hỗ trợ các kích thước:
    - **Màn 1: Tân binh (3x3 - 9 cư dân):** Làm quen với mạng lưới manh mối cơ bản.
@@ -22,7 +22,7 @@ Dự án được xây dựng theo yêu cầu Đồ án 2 môn **Cơ sở Trí t
 
 ---
 
-## 🏛️ Kiến trúc hệ thống (Phần 4.1)
+## Kiến trúc hệ thống (Phần 4.1)
 
 Kiến trúc phân tách rành mạch hai vai trò độc lập theo đúng đặc tả:
 
@@ -52,7 +52,7 @@ Kiến trúc phân tách rành mạch hai vai trò độc lập theo đúng đ�
 ---
 
 
-## 📁 Cấu trúc thư mục
+## Cấu trúc thư mục
 
 ```
 GriductiveSolver/
@@ -86,7 +86,7 @@ GriductiveSolver/
 
 ---
 
-## 🚀 Hướng dẫn Cài đặt & Chạy cục bộ (Local)
+## Hướng dẫn Cài đặt & Chạy cục bộ (Local)
 
 ### Cách 1: Chạy nhanh toàn bộ game bằng 1 lệnh
 ```bash
@@ -119,7 +119,7 @@ npm run dev
 
 ---
 
-## 🧠 Logic Agent, kiểm tra màn chơi & test (Phần 4.2 – 4.4)
+## Logic Agent, kiểm tra màn chơi & test (Phần 4.2 – 4.4)
 
 ```bash
 # Kiểm tra màn chơi (mã thoát 1 nếu có màn không đạt); --bench thêm puzzle benchmark
@@ -140,7 +140,7 @@ python -m pytest tests -q
 
 ---
 
-## 📊 Thực nghiệm & Đánh giá Hệ thống (Phần 4.5)
+## Thực nghiệm & Đánh giá Hệ thống (Phần 4.5)
 
 Hệ thống cung cấp bộ đo kiểm tự động đánh giá toàn diện trên 12 câu đố chuẩn hóa (5 câu 3x3, 5 câu 4x4, 2 câu 5x5 stress tests) và hỗ trợ mở rộng sang toàn bộ màn chơi chính thức:
 
