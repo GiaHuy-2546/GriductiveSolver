@@ -25,11 +25,15 @@ ROOT_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
 
 
-def _is_port_open(host: str, port: int, timeout: float = 0.4) -> bool:
-    """Kiểm tra một cổng TCP đã có dịch vụ lắng nghe hay chưa."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.settimeout(timeout)
-        return sock.connect_ex((host, port)) == 0
+def _is_port_open(port: int, timeout: float = 0.4) -> bool:
+    """Kiểm tra một cổng TCP trên localhost (cả IPv4 lẫn IPv6) đã mở hay chưa."""
+    for host in ("127.0.0.1", "::1"):
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return True
+        except OSError:
+            pass
+    return False
 
 
 def _wait_for_http(url: str, proc: subprocess.Popen, timeout: float = 20.0) -> bool:
@@ -48,13 +52,13 @@ def _wait_for_http(url: str, proc: subprocess.Popen, timeout: float = 20.0) -> b
     return False
 
 
-def _wait_for_port(host: str, port: int, proc: subprocess.Popen, timeout: float = 20.0) -> bool:
+def _wait_for_port(port: int, proc: subprocess.Popen, timeout: float = 20.0) -> bool:
     """Chờ cổng TCP mở trong lúc kiểm tra tiến trình còn sống."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if proc.poll() is not None:
             return False
-        if _is_port_open(host, port):
+        if _is_port_open(port):
             return True
         time.sleep(0.25)
     return False
@@ -85,7 +89,7 @@ def _terminate_process_tree(proc: subprocess.Popen | None) -> None:
 def run_local_app(backend_port: int = 8000, frontend_port: int = 5173, open_browser: bool = True) -> int:
     """Khởi động song song Backend (FastAPI) và Frontend (Vite) để chơi game cục bộ."""
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
 
     npm_bin = shutil.which("npm.cmd" if os.name == "nt" else "npm") or shutil.which("npm")
     if not npm_bin:
@@ -96,10 +100,10 @@ def run_local_app(backend_port: int = 8000, frontend_port: int = 5173, open_brow
         print(f"[LỖI] Không tìm thấy thư mục frontend tại: {FRONTEND_DIR}")
         return 1
 
-    if _is_port_open("127.0.0.1", backend_port):
+    if _is_port_open(backend_port):
         print(f"[LỖI] Cổng {backend_port} đang được sử dụng. Hãy tắt tiến trình cũ hoặc chọn `--backend-port`.")
         return 1
-    if _is_port_open("127.0.0.1", frontend_port):
+    if _is_port_open(frontend_port):
         print(f"[LỖI] Cổng {frontend_port} đang được sử dụng. Hãy tắt tiến trình cũ hoặc chọn `--frontend-port`.")
         return 1
 
@@ -141,7 +145,7 @@ def run_local_app(backend_port: int = 8000, frontend_port: int = 5173, open_brow
             start_new_session=start_new_session,
         )
 
-        if not _wait_for_port("127.0.0.1", frontend_port, frontend_proc, timeout=25.0):
+        if not _wait_for_port(frontend_port, frontend_proc, timeout=25.0):
             print("[LỖI] Frontend Vite không thể khởi động.")
             return 1
 
