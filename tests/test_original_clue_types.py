@@ -1,6 +1,6 @@
-"""Clue types of the original Griductive: COUNT_WHERE, COMPARE over explicit lines, CONNECTED with a count,
-profession / adjacent regions, counter encodings for big regions. CNF (incl. aux variables) must agree with the
-semantic evaluator: exhaustive on 3x3, random assignments on 4x4 / 5x5."""
+"""Kiểm thử các loại manh mối mở rộng theo game gốc gồm COUNT_WHERE, COMPARE trên hàng/cột,
+CONNECTED có đếm k, vùng nghề nghiệp/ô kề và mã hóa bộ đếm cho vùng lớn.
+Chạy kiểm thử: python -m pytest tests/"""
 
 import itertools
 import os
@@ -79,7 +79,7 @@ def test_compound_row_more_than_any_other_row():
 
 
 def test_big_counter_encodings_with_low_threshold(monkeypatch):
-    """Force the counter / xor / compare-by-counter paths on a 3x3 board and check them exhaustively."""
+    """Ép chạy nhánh bộ đếm, chuỗi XOR và so sánh bằng bộ đếm trên bàn 3x3 rồi kiểm tra vét cạn."""
     monkeypatch.setattr(CNFEncoder, "BIG_COST", 0)
     monkeypatch.setattr(CNFEncoder, "MAX_TABLE_CELLS", 2)
     for ctype, region, params in [
@@ -131,7 +131,7 @@ def test_profession_and_adjacent_regions():
     assert board.resolve_region(("profession", "Fitter")) == ["A1", "C2"]
     assert board.resolve_region(("adjacent", ("B2", "above"))) == ["B1"]
     assert board.resolve_region(("adjacent", ("B1", "above"))) == []
-    # members with no cell can never satisfy k >= 1 and are dropped
+    # Các nhóm rỗng không thể thỏa điều kiện k >= 1 nên được loại bỏ
     p, cells = board.resolve_clue({"type": "COUNT_WHERE", "params": {
         "member_regions": [("adjacent", ("A1", "above")), ("adjacent", ("C2", "above"))], "k": 1, "m": 1, "status": INNO}})
     assert p["members"] == [["C1"]] and cells == ["C1"]

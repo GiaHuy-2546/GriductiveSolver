@@ -1,22 +1,20 @@
 """
-benchmark_puzzles.py - Standard Benchmark Puzzle Suite for Experiments (Section 4.5)
-=====================================================================================
-Contains 12 verified solvable puzzles:
-- 5 puzzles of size 3x3 (P1 to P5)
-- 5 puzzles of size 4x4 (P6 to P10)
-- 2 puzzles of size 5x5 (P11 to P12, including stress tests)
+benchmark_puzzles.py - Bộ câu đố chuẩn phục vụ thực nghiệm đo kiểm
+==================================================================
+Gồm 12 câu đố giải được 100% không cần đoán mò:
+- 5 câu đố kích thước 3x3 từ P1 đến P5
+- 5 câu đố kích thước 4x4 từ P6 đến P10
+- 2 câu đố kích thước 5x5 từ P11 đến P12 dùng để kiểm tra chịu tải
 
-Full clue coverage:
-- Core 6: FACT, SAME, DIFFERENT, EXACTLY, AT_LEAST, AT_MOST
-- 2 Extensions: IMPLIES, MAJORITY
-All puzzles are guaranteed to be 100% solvable without guessing.
+Bao phủ đầy đủ 6 mẫu cơ bản như FACT, SAME, DIFFERENT, EXACTLY, AT_LEAST, AT_MOST
+cùng 2 mẫu mở rộng là IMPLIES và MAJORITY.
 """
 
 import copy
 import sys
 import os
 
-# Ensure project root is in sys.path
+# Đảm bảo thư mục gốc dự án nằm trong sys.path
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
@@ -25,18 +23,18 @@ from backend.components.components import Status
 from backend.levels import get_level_1_3x3, get_level_2_4x4, get_level_3_5x5, ALL_LEVELS
 
 # =============================================================================
-# 3x3 PUZZLES (5 PUZZLES)
+# BỘ CÂU ĐỐ 3x3 - 5 MÀN
 # =============================================================================
 
 def get_p3x3_01():
-    """3x3 Puzzle 1: Standard baseline."""
+    """Câu đố 3x3 số 1: Màn cơ bản chuẩn mực."""
     p = get_level_1_3x3()
     p["id"] = "p3x3_01"
     p["name"] = "3x3-01: Chuẩn mực"
     return p
 
 def get_p3x3_02():
-    """3x3 Puzzle 2: AT_LEAST focus."""
+    """Câu đố 3x3 số 2: Tập trung vào manh mối AT_LEAST."""
     return {
         "id": "p3x3_02",
         "name": "3x3-02: Ràng buộc tối thiểu (AT_LEAST)",
@@ -65,7 +63,7 @@ def get_p3x3_02():
     }
 
 def get_p3x3_03():
-    """3x3 Puzzle 3: IMPLIES focus."""
+    """Câu đố 3x3 số 3: Tập trung vào manh mối kéo theo IMPLIES."""
     return {
         "id": "p3x3_03",
         "name": "3x3-03: Kéo theo logic (IMPLIES)",
@@ -94,7 +92,7 @@ def get_p3x3_03():
     }
 
 def get_p3x3_04():
-    """3x3 Puzzle 4: MAJORITY focus."""
+    """Câu đố 3x3 số 4: Tập trung vào manh mối đa số MAJORITY."""
     return {
         "id": "p3x3_04",
         "name": "3x3-04: Chiếm đa số (MAJORITY)",
@@ -123,7 +121,7 @@ def get_p3x3_04():
     }
 
 def get_p3x3_05():
-    """3x3 Puzzle 5: Full clue coverage."""
+    """Câu đố 3x3 số 5: Bao phủ toàn bộ các loại manh mối."""
     return {
         "id": "p3x3_05",
         "name": "3x3-05: Toàn diện mọi Clue",
@@ -153,18 +151,18 @@ def get_p3x3_05():
 
 
 # =============================================================================
-# 4x4 PUZZLES (5 PUZZLES)
+# BỘ CÂU ĐỐ 4x4 - 5 MÀN
 # =============================================================================
 
 def get_p4x4_01():
-    """4x4 Puzzle 1: Standard apprentice (level 2)."""
+    """Câu đố 4x4 số 1: Màn tập sự chuẩn từ màn 2."""
     p = get_level_2_4x4()
     p["id"] = "p4x4_01"
     p["name"] = "4x4-01: Khu phố 16 người"
     return p
 
 def get_p4x4_02():
-    """4x4 Puzzle 2: Neighbors & counting."""
+    """Câu đố 4x4 số 2: Kết hợp đếm hàng xóm."""
     p = get_level_2_4x4()
     p["id"] = "p4x4_02"
     p["name"] = "4x4-02: Mạng lưới Hàng xóm (AT_LEAST, AT_MOST)"
@@ -176,7 +174,7 @@ def get_p4x4_02():
     return p
 
 def get_p4x4_03():
-    """4x4 Puzzle 3: IMPLIES focus."""
+    """Câu đố 4x4 số 3: Tập trung vào manh mối IMPLIES."""
     p = get_level_2_4x4()
     p["id"] = "p4x4_03"
     p["name"] = "4x4-03: Chuỗi suy luận IMPLIES"
@@ -186,7 +184,7 @@ def get_p4x4_03():
     return p
 
 def get_p4x4_04():
-    """4x4 Puzzle 4: MAJORITY focus."""
+    """Câu đố 4x4 số 4: Tập trung vào manh mối MAJORITY."""
     p = get_level_2_4x4()
     p["id"] = "p4x4_04"
     p["name"] = "4x4-04: Đa số Hàng Cột (MAJORITY)"
@@ -198,7 +196,7 @@ def get_p4x4_04():
     return p
 
 def get_p4x4_05():
-    """4x4 Puzzle 5: Complex combo with all extensions."""
+    """Câu đố 4x4 số 5: Kết hợp phức hợp nhiều mẫu manh mối mở rộng."""
     p = get_level_2_4x4()
     p["id"] = "p4x4_05"
     p["name"] = "4x4-05: Mạng lưới Phức hợp Toàn diện"
@@ -213,18 +211,18 @@ def get_p4x4_05():
 
 
 # =============================================================================
-# 5x5 PUZZLES (2 PUZZLES - STRESS CASES)
+# BỘ CÂU ĐỐ 5x5 - 2 MÀN CHỊU TẢI
 # =============================================================================
 
 def get_p5x5_01():
-    """5x5 Puzzle 1: Diagonal Criminals with structured 25-step chain."""
+    """Câu đố 5x5 số 1: Chuỗi suy luận 25 bước có cấu trúc."""
     p = get_level_3_5x5()
     p["id"] = "p5x5_01"
     p["name"] = "5x5-01: Đường chéo Đại án (25 ô)"
     return p
 
 def get_p5x5_02():
-    """5x5 Puzzle 2: Stress test with dense counting and extensions."""
+    """Câu đố 5x5 số 2: bài thử chịu tải với mật độ ràng buộc dày đặc."""
     p = get_level_3_5x5()
     p["id"] = "p5x5_02"
     p["name"] = "5x5-02: Ma trận Chịu tải (Stress Test 25 ô)"
@@ -333,7 +331,7 @@ FAILURE_PUZZLES = [
 
 
 def get_all_benchmark_puzzles(include_failures: bool = True) -> list[dict]:
-    """Returns a fresh deep-copy of all 12 benchmark puzzles + optional failure cases."""
+    """Trả về bản sao mới của 12 câu đố chuẩn kèm các ca lỗi tùy chọn."""
     puzzles = copy.deepcopy(BENCHMARK_PUZZLES)
     if include_failures:
         puzzles.extend(copy.deepcopy(FAILURE_PUZZLES))
@@ -342,10 +340,10 @@ def get_all_benchmark_puzzles(include_failures: bool = True) -> list[dict]:
 
 def get_puzzles_by_suite(suite: str = "benchmark", include_failures: bool = True) -> list[dict]:
     """
-    Returns puzzle list according to the chosen suite:
-    - 'benchmark': 12 standard benchmark puzzles + 3 failure test cases
-    - 'levels': 30 official game levels (Level 1 to 30) from puzzles.py
-    - 'all': All 30 official levels + 12 benchmarks + 3 failure test cases (45 puzzles total)
+    Trả về danh sách câu đố theo bộ thử nghiệm đã chọn:
+    - benchmark: 12 câu đố chuẩn và 3 ca kiểm thử lỗi
+    - levels: 30 màn chơi chính thức từ Level 1 đến 30
+    - all: toàn bộ 30 màn chính thức, 12 benchmark và 3 ca lỗi
     """
     if suite == "benchmark":
         return get_all_benchmark_puzzles(include_failures=include_failures)

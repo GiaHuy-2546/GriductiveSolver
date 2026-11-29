@@ -1,19 +1,16 @@
 """
-run_experiments.py - Automated Benchmark & Experiment Suite (Section 4.5)
-=========================================================================
-Runs full system evaluation across:
-1. Standardized Benchmark Puzzles (5x 3x3, 5x 4x4, 2x 5x5 stress cases)
-2. Negative / Failure Test Cases (Contradiction, Under-constrained/Stuck, Timeout)
-3. Official 30 Game Levels (Level 1 to 30: Basic, Easy, Medium, Hard, Nightmare)
+run_experiments.py - Bộ chạy benchmark và thực nghiệm tự động
+=============================================================
+Đánh giá toàn diện hệ thống trên:
+1. Bộ câu đố benchmark chuẩn gồm 5 bài 3x3, 5 bài 4x4 và 2 bài 5x5 chịu tải
+2. Các ca kiểm thử lỗi như mâu thuẫn, thiếu ràng buộc và quá giờ
+3. Toàn bộ 30 màn chơi chính thức từ mức Basic đến Nightmare
 
-Features:
-- Multi-run repetition (default: 5 runs per puzzle) for statistically sound runtime
-  metrics (mean, min, std dev) to eliminate measurement noise.
-- Complete 6-metric recording as required by Section 4.5.
-- Multi-dimensional comparisons across algorithms (DPLL min_var, DPLL MOMs, Vương Hạo)
-  and deduction dynamics (Step-by-step vs Batch Wave mode).
-- Automatic LaTeX table exporter (experiments_tables.tex) ensuring 100% numerical
-  synchronization between report LaTeX tables and CSV data.
+Tính năng chính:
+- Chạy lặp nhiều lần mỗi bài, mặc định 5 lần, để thống kê thời gian ổn định
+- Ghi nhận đầy đủ 6 nhóm chỉ số theo yêu cầu
+- So sánh đa chiều giữa DPLL min_var, DPLL MOMs, Vương Hạo và chế độ từng bước với theo đợt
+- Tự động xuất bảng LaTeX vào experiments_tables.tex đồng bộ số liệu với file CSV
 """
 
 import argparse
@@ -26,7 +23,7 @@ import sys
 import time
 from typing import Optional
 
-# Ensure project root and script dir are in sys.path
+# Đảm bảo thư mục gốc và thư mục script nằm trong sys.path
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
@@ -111,7 +108,7 @@ def _build_fallback_result(
     timeout_seconds: float = 0.0,
     repeats: int = 1,
 ) -> dict:
-    """Builds a standardized fallback dictionary matching CANONICAL_FIELDNAMES."""
+    """Tạo từ điển kết quả dự phòng đúng chuẩn các cột trong CANONICAL_FIELDNAMES."""
     size = puzzle_data.get("size", 0)
     total_cells = size * size
     algo_name = ALGO_LABELS.get(heuristic, heuristic)
@@ -218,10 +215,9 @@ def run_single_puzzle_benchmark(
     repeats: int = 5
 ) -> dict:
     """
-    Executes a puzzle benchmark with multi-run repetition for stable timing metrics.
-    Handles solvable puzzles, failure cases (Contradiction, Stuck), and Watchdog Timeouts.
-    The timeout applies to each run; a timed-out or crashed run still yields a row.
-    Guarantees 100% adherence to CANONICAL_FIELDNAMES.
+    Chạy benchmark lặp lại nhiều lần cho một câu đố để lấy số liệu thời gian ổn định.
+    Xử lý được cả bài giải được, bài lỗi như mâu thuẫn hay bế tắc và giới hạn thời gian.
+    Mỗi lần chạy đều trả về một dòng kết quả đầy đủ theo đúng CANONICAL_FIELDNAMES.
     """
     # Check for forced timeout simulation
     if puzzle_data.get("_force_timeout"):
@@ -338,7 +334,7 @@ def run_single_puzzle_benchmark(
 
 
 def export_to_csv(results: list[dict], filepath: str, fieldnames: list[str] = CANONICAL_FIELDNAMES):
-    """Writes list of metric dicts to a CSV file with standardized column headers."""
+    """Ghi danh sách kết quả đo ra file CSV theo thứ tự cột chuẩn."""
     if not results:
         return
     if not os.path.isabs(filepath) and not os.path.dirname(filepath):
@@ -362,7 +358,7 @@ def run_benchmark_suite(
     repeats: int = 5,
     verbose: bool = True
 ) -> list[dict]:
-    """Runs a puzzle suite under a single configuration."""
+    """Chạy toàn bộ bộ câu đố với một cấu hình thuật toán và chế độ."""
     results = []
     mode_name = "WAVE" if wave_mode else "STEP"
     algo_name = ALGO_LABELS.get(heuristic, heuristic)
@@ -391,10 +387,7 @@ def run_benchmark_suite(
 
 
 def export_latex_tables(all_results: list[dict], output_path: str):
-    """
-    Generates exact LaTeX tables directly from benchmark results,
-    guaranteeing 100% numerical synchronization between experiments.tex and CSV files.
-    """
+    """Xuất các bảng LaTeX trực tiếp từ kết quả benchmark để đồng bộ số liệu với file CSV."""
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     lines: list[str] = [
         r"% =============================================================================",

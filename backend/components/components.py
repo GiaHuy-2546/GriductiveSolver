@@ -5,18 +5,18 @@ from typing import Optional
 
 
 class Status(str, Enum):
-    """Hidden or ground truth role of a character in the game."""
+    """Vai trò thật (ẩn) của nhân vật trong trò chơi."""
     CRIMINAL = "CRIMINAL"
     INNOCENT = "INNOCENT"
 
 
 class Classification(str, Enum):
     """
-    Status determination result computed by the Logic Agent / DPLL solver.
-    - CRIMINAL: Entailed to be a criminal (KB & ~C_i is UNSAT).
-    - INNOCENT: Entailed to be innocent (KB & C_i is UNSAT).
-    - UNKNOWN: Neither verdict is entailed (both branches are SAT).
-    - INCONSISTENT: The knowledge base itself contains a contradiction (KB is UNSAT).
+    Kết quả phân loại ô do Logic Agent / bộ giải DPLL tính toán:
+    - CRIMINAL: Bắt buộc là Tội phạm (KB ∧ ¬C_i vô nghiệm).
+    - INNOCENT: Bắt buộc là Vô tội (KB ∧ C_i vô nghiệm).
+    - UNKNOWN: Chưa thể kết luận (cả 2 nhánh đều có nghiệm).
+    - INCONSISTENT: Cơ sở tri thức tự mâu thuẫn (KB vô nghiệm).
     """
     CRIMINAL = "CRIMINAL"
     INNOCENT = "INNOCENT"
@@ -26,11 +26,11 @@ class Classification(str, Enum):
 
 class VerdictResult(str, Enum):
     """
-    Result returned by the Game Engine when a player submits a verdict.
-    - ACCEPTED: The verdict is logically provable and correct; the card is flipped.
-    - NOT_PROVABLE: The verdict cannot be deduced from current public knowledge (no guessing allowed).
-    - CONTRADICTED: The verdict directly contradicts a logically forced status.
-    - ALREADY_SOLVED: The target cell has already been revealed in a previous step.
+    Kết quả Game Engine trả về khi người chơi phán đoán:
+    - ACCEPTED: Phán đoán đúng và chứng minh được; thẻ sẽ được lật.
+    - NOT_PROVABLE: Chưa đủ căn cứ suy ra từ tri thức hiện tại (không được đoán mò).
+    - CONTRADICTED: Phán đoán mâu thuẫn với trạng thái bắt buộc.
+    - ALREADY_SOLVED: Ô này đã được mở ở bước trước đó.
     """
     ACCEPTED = "ACCEPTED"
     NOT_PROVABLE = "NOT_PROVABLE"
@@ -39,15 +39,15 @@ class VerdictResult(str, Enum):
 
 
 class ClueValidationError(ValueError):
-    """Raised when a clue's parameters or referenced region are invalid (Section 4.2)."""
+    """Lỗi ném ra khi tham số hoặc vùng tham chiếu của manh mối không hợp lệ."""
 
 
 class StopReason(str, Enum):
     """
-    Why the Logic Agent stopped its deduction loop (Section 4.4).
-    - SOLVED: every cell has been revealed.
-    - STUCK: KB is consistent but no hidden cell is forced (remaining cells are UNKNOWN).
-    - CONTRADICTION: KB is UNSAT, or the engine rejected a verdict the agent proved.
+    Lý do Logic Agent dừng vòng suy diễn:
+    - SOLVED: Đã mở hết toàn bộ ô trên bàn cờ.
+    - STUCK: Tri thức nhất quán nhưng không còn ô nào suy ra được (còn ô UNKNOWN).
+    - CONTRADICTION: KB vô nghiệm hoặc phán đoán bị Game Engine từ chối.
     """
     SOLVED = "SOLVED"
     STUCK = "STUCK"
@@ -55,34 +55,34 @@ class StopReason(str, Enum):
 
 
 class ClueType(str, Enum):
-    """Type of clue"""
+    """Các loại manh mối."""
     FACT = "FACT"
     SAME = "SAME"
     DIFFERENT = "DIFFERENT"
     EXACTLY = "EXACTLY"
     AT_LEAST = "AT_LEAST"
     AT_MOST = "AT_MOST"
-    IMPLIES = "IMPLIES"      # Extension 1: If A is Criminal then B is Criminal (C_a -> C_b)
-    MAJORITY = "MAJORITY"    # Extension 2: Majority of cells in region are Criminal
-    PARITY = "PARITY"        # Extension 3: odd / even number of people with `status` in the region
-    COMPARE = "COMPARE"      # Extension 4: X has more / fewer / equally many `status` neighbors than Y
-    CONNECTED = "CONNECTED"  # Extension 5: people with `status` in an ordered line form one contiguous run
-    COMPOUND = "COMPOUND"    # Extension 6: conjunction of sub-clues (params["parts"])
-    COUNT_WHERE = "COUNT_WHERE"  # Extension 8: exactly m of the member groups (params["members"]) have exactly k `status` people
-    FLAVOR = "FLAVOR"        # Extension 7: pure flavor text, carries no logical information
+    IMPLIES = "IMPLIES"          # Nếu A là Criminal thì B là Criminal (C_a -> C_b)
+    MAJORITY = "MAJORITY"        # Đa số ô trong vùng là Criminal
+    PARITY = "PARITY"            # Số người mang trạng thái `status` trong vùng là chẵn/lẻ
+    COMPARE = "COMPARE"          # X có nhiều/ít/bằng số hàng xóm mang `status` so với Y
+    CONNECTED = "CONNECTED"      # Những người mang `status` trên một dãy đứng liền nhau
+    COMPOUND = "COMPOUND"        # Kết hợp đồng thời nhiều manh mối con (params["parts"])
+    COUNT_WHERE = "COUNT_WHERE"  # Có đúng m nhóm (params["members"]) chứa đúng k người mang `status`
+    FLAVOR = "FLAVOR"            # Lời thoại chuyện phiếm, không mang thông tin logic
 
 @dataclass
 class Clue:
     """
-    Represents a logical statement/constraint attached to a cell.
+    Biểu diễn một manh mối logic gắn với ô cờ.
 
-    Attributes:
-        id: Unique identifier for the clue (e.g., 'C_A1').
-        clue_type: Type of the constraint (e.g., 'FACT', 'SAME', 'DIFFERENT', 'EXACTLY', 'AT_LEAST', 'AT_MOST').
-        description: Human-readable description of the clue.
-        params: Additional parameters required by the template (e.g., {'k': 2}, {'status': 'CRIMINAL'}).
-        region_spec: Specification of the affected region, e.g., ('row', 1), ('col', 'A'), ('neighbors', 'A1'), ('cells', [...]).
-        referenced_cells: List of cell coordinates referenced by this clue (used for CNF encoding and UI highlighting).
+    Thuộc tính:
+        id: Mã định danh duy nhất của manh mối (vd: 'C_A1').
+        clue_type: Loại ràng buộc (vd: 'FACT', 'SAME', 'EXACTLY', ...).
+        description: Nội dung mô tả cho người chơi đọc.
+        params: Tham số bổ sung (vd: {'k': 2}, {'status': 'CRIMINAL'}).
+        region_spec: Đặc tả vùng áp dụng, vd: ('row', 1), ('col', 'A'), ('neighbors', 'A1').
+        referenced_cells: Danh sách tọa độ được tham chiếu (dùng để mã hóa CNF và tô sáng UI).
     """
     id: str
     clue_type: ClueType
@@ -109,11 +109,11 @@ class Clue:
 @dataclass
 class Character:
     """
-    Represents a character persona located at a grid cell.
+    Thông tin nhân vật tại một ô trên bàn cờ.
 
-    Attributes:
-        name: Name of the character (e.g., 'Alice').
-        profession: Occupation or role description (e.g., 'Guard', 'Detective').
+    Thuộc tính:
+        name: Tên nhân vật (vd: 'An').
+        profession: Nghề nghiệp (vd: 'Guard', 'Detective').
     """
     name: str
     profession: str
@@ -124,12 +124,12 @@ class Character:
 
 
     def get_name(self) -> str:
-        """Getter for name"""
+        """Lấy tên nhân vật."""
         return self.name
 
 
     def get_profession(self) -> str:
-        """Getter for profession"""
+        """Lấy nghề nghiệp nhân vật."""
         return self.profession
 
 
@@ -137,15 +137,15 @@ class Character:
 @dataclass
 class Cell:
     """
-    Represents a single slot on the N x N grid.
+    Biểu diễn một ô trên bàn cờ N x N.
 
-    Attributes:
-        coord: Board coordinate of the cell (e.g., 'A1', 'C2').
-        character: Character persona assigned to this cell.
-        hidden_status: True underlying role of the character (held secretly by GameEngine).
-        clue: Clue card attached to this cell.
-        is_revealed: Whether this card is face-up (publicly known) or face-down.
-        proved_status: Publicly verified status once proved and revealed. None while face-down.
+    Thuộc tính:
+        coord: Tọa độ ô (vd: 'A1', 'C2').
+        character: Nhân vật ở ô này.
+        hidden_status: Vai trò thật (do GameEngine giữ bí mật).
+        clue: Manh mối gắn với ô.
+        is_revealed: Thẻ đã lật (công khai) hay đang úp.
+        proved_status: Trạng thái đã chứng minh và công khai (None nếu chưa lật).
     """
     coord: str
     character: Character
@@ -169,9 +169,9 @@ class Cell:
 
 
     def get_name(self) -> str:
-        """Getter for profession"""
+        """Lấy tên nhân vật ở ô này."""
         return self.character.get_name()
 
     def get_profession(self) -> str:
-        """Getter for profession"""
+        """Lấy nghề nghiệp nhân vật ở ô này."""
         return self.character.get_profession()

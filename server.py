@@ -1,9 +1,9 @@
 """
-server.py - FastAPI Backend Server for Griductive Game with Multi-Session Isolation
-===================================================================================
-Provides completely independent game engine instances per player/browser session.
-Players do NOT conflict or share state; each has their own isolated session ID.
-Includes multi-level support (3x3, 4x4, 5x5) and CORS configuration.
+server.py - Máy chủ FastAPI Backend cho Griductive (hỗ trợ tách phiên chơi độc lập)
+====================================================================================
+Cung cấp một thực thể GameEngine độc lập cho từng người chơi / phiên trình duyệt.
+Các người chơi không xung đột trạng thái; mỗi người có một X-Session-ID riêng.
+Hỗ trợ nhiều cấp độ (3x3, 4x4, 5x5) và cấu hình CORS.
 """
 
 from contextlib import asynccontextmanager
@@ -40,7 +40,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Configure CORS to allow any origin (localhost, Vercel, etc.) and expose X-Session-ID
+# Cấu hình CORS cho phép mọi origin (localhost, Vercel, ...) và mở header X-Session-ID
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -54,12 +54,12 @@ app.add_middleware(
 @app.get("/api/health")
 @app.get("/health")
 def health_check():
-    """Lightweight ping/health-check for frontend connection and cloud warm-up verification."""
+    """Kiểm tra kết nối nhanh để frontend xác nhận server đã sẵn sàng."""
     return {"status": "ok", "time": time.time(), "message": "Griductive API is live"}
 
 
 class GameSession:
-    """Encapsulates a private game instance for an individual player."""
+    """Lưu trạng thái ván chơi độc lập của một người chơi."""
     def __init__(self, session_id: str, level_id: str = "level_1_3x3"):
         self.session_id = session_id
         self.level_id = level_id
@@ -81,13 +81,13 @@ class GameSession:
         self.last_active = time.time()
 
 
-# In-memory session store
+# Kho lưu trữ phiên chơi trong bộ nhớ (RAM)
 sessions: dict[str, GameSession] = {}
-MAX_SESSION_AGE = 3600 * 6  # 6 hours TTL
+MAX_SESSION_AGE = 3600 * 6  # Thời gian sống tối đa của phiên (6 giờ)
 
 
 def cleanup_stale_sessions():
-    """Removes sessions inactive for more than MAX_SESSION_AGE to prevent memory leaks."""
+    """Dọn dẹp các phiên không hoạt động quá MAX_SESSION_AGE để tránh tốn bộ nhớ."""
     now = time.time()
     stale_ids = [sid for sid, s in sessions.items() if now - s.last_active > MAX_SESSION_AGE]
     for sid in stale_ids:
@@ -99,7 +99,7 @@ def get_or_create_session(
     x_session_id: Optional[str] = Header(None, alias="X-Session-ID"),
     session_id: Optional[str] = Query(None),
 ) -> GameSession:
-    """Dependency that extracts or provisions a session for each unique player."""
+    """Dependency lấy phiên hiện có hoặc tạo phiên mới cho từng người chơi."""
     cleanup_stale_sessions()
     sid = x_session_id or session_id
     if not sid or not sid.strip():
@@ -116,8 +116,8 @@ def get_or_create_session(
 
 
 class VerdictRequest(BaseModel):
-    target: str          # e.g., "B1" or "Bob"
-    status: str          # "CRIMINAL" or "INNOCENT"
+    target: str          # Vd: "B1" hoặc "Bình"
+    status: str          # "CRIMINAL" hoặc "INNOCENT"
 
 
 class SelectLevelRequest(BaseModel):
@@ -125,7 +125,7 @@ class SelectLevelRequest(BaseModel):
 
 
 def serialize_public_state(session: GameSession) -> dict:
-    """Safely extracts public knowledge from session's GameEngine without leaking hidden info."""
+    """Trích xuất trạng thái công khai từ GameEngine của phiên chơi, không làm lộ thông tin ẩn."""
     cells = []
     revealed_clues = []
     engine_instance = session.engine
@@ -202,7 +202,7 @@ def read_root():
 
 @app.get("/api/levels")
 def get_levels(session: GameSession = Depends(get_or_create_session)):
-    """Returns metadata for all available levels (3x3, 4x4, 5x5) and current session level."""
+    """Trả về thông tin tất cả màn chơi (3x3, 4x4, 5x5) và màn hiện tại của phiên."""
     return {
         "session_id": session.session_id,
         "current_level_id": session.level_id,
@@ -215,7 +215,7 @@ def select_level(
     req: SelectLevelRequest,
     session: GameSession = Depends(get_or_create_session)
 ):
-    """Switches the active level for the player's private session."""
+    """Chuyển sang màn chơi được chọn trong phiên riêng của người chơi."""
     session.switch_level(req.level_id)
     return {
         "session_id": session.session_id,
@@ -226,7 +226,7 @@ def select_level(
 
 @app.get("/api/state")
 def get_state(session: GameSession = Depends(get_or_create_session)):
-    """Returns the current public state of the player's private board."""
+    """Trả về trạng thái công khai hiện tại của bàn cờ."""
     return serialize_public_state(session)
 
 
@@ -236,8 +236,8 @@ def submit_verdict(
     session: GameSession = Depends(get_or_create_session)
 ):
     """
-    Submits a verdict (CRIMINAL or INNOCENT) for a character in the player's private session.
-    Returns whether it was ACCEPTED, NOT_PROVABLE, or CONTRADICTED.
+    Gửi phán đoán (CRIMINAL hoặc INNOCENT) cho một nhân vật trong phiên chơi.
+    Trả về kết quả: ACCEPTED, NOT_PROVABLE hoặc CONTRADICTED.
     """
     status_str = req.status.strip().upper()
     if status_str not in ("CRIMINAL", "INNOCENT"):
@@ -258,7 +258,7 @@ def submit_verdict(
 
 @app.get("/api/hint")
 def get_hint(session: GameSession = Depends(get_or_create_session)):
-    """Provides a hint for the player's private session without guessing."""
+    """Trả về gợi ý một bước suy diễn chắc chắn mà không đoán mò."""
     session.touch()
     hint = session.engine.get_hint()
 
@@ -284,7 +284,7 @@ def get_hint(session: GameSession = Depends(get_or_create_session)):
 
 @app.post("/api/auto-solve")
 def auto_solve(session: GameSession = Depends(get_or_create_session)):
-    """Runs the deduction loop on the player's private session until all provable moves are executed."""
+    """Chạy vòng lặp tự động suy diễn cho đến khi giải xong hoặc bế tắc."""
     run = session.engine.auto_solve_with_trace()
     steps = run.messages
     session.touch()
@@ -302,7 +302,7 @@ def auto_solve(session: GameSession = Depends(get_or_create_session)):
 
 @app.get("/api/classify")
 def classify(session: GameSession = Depends(get_or_create_session)):
-    """Classifies every hidden cell from public knowledge only: CRIMINAL / INNOCENT / UNKNOWN."""
+    """Phân loại mọi ô đang úp chỉ từ tri thức công khai: CRIMINAL / INNOCENT / UNKNOWN."""
     session.touch()
     classification = session.engine.logic_agent.classify_all()
     reason = session.engine.stop_reason()
@@ -318,7 +318,7 @@ async def compare_algorithms(
     wave_mode: bool = Query(False),
     session: GameSession = Depends(get_or_create_session)
 ):
-    """Runs DPLL and Vuong Hao side-by-side in a daemon thread so Ctrl+C shutdown is never blocked."""
+    """Chạy so sánh DPLL và Vương Hạo trong daemon thread để không chặn Ctrl+C khi tắt server."""
     session.touch()
     puzzle_snapshot = session.puzzle_data
     done = threading.Event()
@@ -353,7 +353,7 @@ async def compare_algorithms(
 
 @app.post("/api/restart")
 def restart(session: GameSession = Depends(get_or_create_session)):
-    """Restarts the puzzle in the player's private session to initial state."""
+    """Đặt lại bàn cờ của phiên chơi hiện tại về trạng thái ban đầu."""
     session.restart()
 
     return {
@@ -368,7 +368,7 @@ def get_highlight(
     coord: str,
     session: GameSession = Depends(get_or_create_session)
 ):
-    """Returns cells referenced by the clue attached to the specified coordinate in caller's session."""
+    """Trả về danh sách ô được nhắc tới bởi manh mối gắn tại tọa độ `coord`."""
     target_coord = coord.upper()
     cells = session.engine.get_highlight_cells(target_coord)
     session.touch()
@@ -385,7 +385,7 @@ def new_session(
     response: Response,
     level_id: Optional[str] = "level_1_3x3"
 ):
-    """Explicitly provisions a brand new session with default or selected level."""
+    """Tạo một phiên chơi mới độc lập với màn mặc định hoặc màn được chọn."""
     sid = f"sess_{uuid.uuid4().hex[:12]}"
     new_sess = GameSession(sid, level_id or "level_1_3x3")
     sessions[sid] = new_sess

@@ -6,7 +6,7 @@ class Board:
         self.size = size
         self.cells: dict[str, Cell] = {}
         self.name_to_coord: dict[str, str] = {}
-        self.profession_to_coords: dict[str, list[str]] = {}   # filled by GameEngine before clues are resolved
+        self.profession_to_coords: dict[str, list[str]] = {}   # được GameEngine điền trước khi phân giải manh mối
 
     @staticmethod
     def parse_coord(coord: str) -> tuple[int, int]:
@@ -47,18 +47,18 @@ class Board:
         valid = set(self.get_all_coords())
         if rtype == "row":
             if not isinstance(val, int) or not 1 <= val <= self.size:
-                raise ClueValidationError(f"row {val!r} is outside 1..{self.size}")
+                raise ClueValidationError(f"hàng {val!r} nằm ngoài phạm vi 1..{self.size}")
             return [self.to_coord(val - 1, c) for c in range(self.size)]
         elif rtype in ("col", "column"):
             letter = str(val).upper()
             if len(letter) != 1 or not 0 <= ord(letter) - ord("A") < self.size:
-                raise ClueValidationError(f"column {val!r} is outside A..{chr(ord('A') + self.size - 1)}")
+                raise ClueValidationError(f"cột {val!r} nằm ngoài phạm vi A..{chr(ord('A') + self.size - 1)}")
             col_idx = ord(letter) - ord("A")
             return [self.to_coord(r, col_idx) for r in range(self.size)]
         elif rtype == "neighbors":
             target = self.name_to_coord.get(val, val)
             if target not in valid:
-                raise ClueValidationError(f"neighbors target {val!r} is not a cell on the board")
+                raise ClueValidationError(f"đối tượng neighbors {val!r} không phải ô hợp lệ trên bàn cờ")
             return self.get_neighbors(target)
         elif rtype == "all":
             return self.get_all_coords()
@@ -69,7 +69,7 @@ class Board:
         elif rtype in ("above", "below", "left", "right"):
             target = self.name_to_coord.get(val, val)
             if target not in valid:
-                raise ClueValidationError(f"{rtype} target {val!r} is not a cell on the board")
+                raise ClueValidationError(f"đối tượng {rtype} {val!r} không phải ô hợp lệ trên bàn cờ")
             r, c = self.parse_coord(target)
             if rtype == "above":
                 return [self.to_coord(i, c) for i in range(0, r)]
@@ -81,7 +81,7 @@ class Board:
         elif rtype == "between":
             a, b = (self.name_to_coord.get(x, x) for x in val)
             if a not in valid or b not in valid:
-                raise ClueValidationError(f"between cells not on the board: {val!r}")
+                raise ClueValidationError(f"các ô trong vùng between không nằm trên bàn cờ: {val!r}")
             (r1, c1), (r2, c2) = self.parse_coord(a), self.parse_coord(b)
             if r1 == r2:
                 lo, hi = sorted((c1, c2))
@@ -89,17 +89,17 @@ class Board:
             if c1 == c2:
                 lo, hi = sorted((r1, r2))
                 return [self.to_coord(i, c1) for i in range(lo + 1, hi)]
-            raise ClueValidationError(f"between needs two cells in one row or column, got {val!r}")
+            raise ClueValidationError(f"vùng between cần 2 ô trên cùng một hàng hoặc cột, nhận được {val!r}")
         elif rtype == "profession":
             cells = self.profession_to_coords.get(val)
             if not cells:
-                raise ClueValidationError(f"unknown profession {val!r}")
+                raise ClueValidationError(f"không tìm thấy nghề nghiệp {val!r}")
             return list(cells)
-        elif rtype == "adjacent":   # the single cell directly above/below/left/right of a person ([] at the border)
+        elif rtype == "adjacent":   # ô kề trực tiếp trên, dưới, trái hoặc phải của một người; trả về rỗng nếu ở biên
             who, direction = val
             target = self.name_to_coord.get(who, who)
             if target not in valid:
-                raise ClueValidationError(f"adjacent target {who!r} is not a cell on the board")
+                raise ClueValidationError(f"đối tượng adjacent {who!r} không phải ô hợp lệ trên bàn cờ")
             r, c = self.parse_coord(target)
             dr, dc = {"above": (-1, 0), "below": (1, 0), "left": (0, -1), "right": (0, 1)}[direction]
             r, c = r + dr, c + dc
@@ -113,18 +113,18 @@ class Board:
             cells = [self.name_to_coord.get(x, x) for x in val]
             bad = [c for c in cells if c not in valid]
             if bad:
-                raise ClueValidationError(f"cells not on the board: {bad}")
+                raise ClueValidationError(f"các ô không nằm trên bàn cờ: {bad}")
             if len(set(cells)) != len(cells):
-                raise ClueValidationError(f"duplicate cells in region: {cells}")
+                raise ClueValidationError(f"có ô bị trùng lặp trong vùng: {cells}")
             return cells
-        raise ClueValidationError(f"unknown region type {region_spec[0]!r}")
+        raise ClueValidationError(f"loại vùng không được hỗ trợ: {region_spec[0]!r}")
 
     def resolve_clue(self, c_info: dict) -> tuple[dict, list[str]]:
         """
-        Resolve a clue dict from puzzle data into (params, referenced_cells).
-        - COMPARE: params["groups"] = the two neighbor sets being compared; cells = [X, Y].
-        - COMPOUND: params["parts"] = sub-clues with their regions resolved to "cells"; cells = union.
-        Other clue types just resolve their region.
+        Phân giải dictionary manh mối từ dữ liệu màn chơi thành cặp params và danh sách ô tham chiếu.
+        - COMPARE: params["groups"] là 2 tập hàng xóm được so sánh, còn cells là [X, Y].
+        - COMPOUND: params["parts"] chứa các manh mối con đã quy đổi vùng, còn cells là hợp các ô.
+        Các loại manh mối khác chỉ phân giải vùng tương ứng.
         """
         ctype = str(getattr(c_info["type"], "value", c_info["type"])).upper()
         params = dict(c_info.get("params", {}))
@@ -137,7 +137,7 @@ class Board:
                 cells.extend(c for c in pcells if c not in cells)
             params["parts"] = parts
             return params, cells
-        if ctype == "COUNT_WHERE":   # members: region specs -> cell lists (members with no cell can never hold a person)
+        if ctype == "COUNT_WHERE":   # members: danh sách vùng đổi thành danh sách ô; bỏ qua nhóm rỗng nếu k > 0
             members = [self.resolve_region(spec) for spec in params.pop("member_regions")]
             if params.get("k", 0) > 0:
                 members = [m for m in members if m]
@@ -146,13 +146,13 @@ class Board:
             for m in members:
                 cells.extend(c for c in m if c not in cells)
             return params, cells
-        if ctype == "COMPARE" and "group_regions" in params:   # compare two explicit regions (rows, columns, ...)
+        if ctype == "COMPARE" and "group_regions" in params:   # so sánh 2 vùng tường minh như hàng hoặc cột
             groups = [self.resolve_region(spec) for spec in params.pop("group_regions")]
             params["groups"] = groups
             return params, list(dict.fromkeys(c for g in groups for c in g))
         cells = self.resolve_region(c_info.get("region"))
         if ctype == "COMPARE":
             if len(cells) != 2:
-                raise ClueValidationError(f"COMPARE needs exactly 2 cells, got {len(cells)}")
+                raise ClueValidationError(f"COMPARE cần đúng 2 ô, nhận được {len(cells)}")
             params["groups"] = [self.get_neighbors(c) for c in cells]
         return params, cells

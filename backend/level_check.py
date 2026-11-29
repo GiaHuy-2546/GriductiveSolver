@@ -140,8 +140,7 @@ def _hard_cols(puzzle: dict) -> str:
 def main() -> int:
     targets = list(puzzles.ALL_LEVELS) + [get_sample_3x3_puzzle()]
     if "--bench" in sys.argv:  # thêm các puzzle benchmark của experiments/
-        sys.path.insert(0, os.path.join(PROJECT_ROOT, "experiments"))
-        import benchmark_puzzles
+        from experiments import benchmark_puzzles
         targets += benchmark_puzzles.get_all_benchmark_puzzles()
     show_hard = "--hard" in sys.argv   # thêm cột độ khó (chậm hơn: tính tập clue tối thiểu mỗi bước)
     ok = True

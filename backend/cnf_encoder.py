@@ -6,44 +6,43 @@ from backend.components.components import Clue, ClueType, ClueValidationError, S
 
 class CNFEncoder:
     """
-    Standard Propositional Logic Mapping:
-    - Primary variable C_i corresponds to character/coordinate i.
-    - C_i = True  (+var): Character i is a CRIMINAL.
-    - C_i = False (-var): Character i is an INNOCENT.
+    Ánh xạ logic mệnh đề chuẩn:
+    - Biến chính C_i tương ứng với tọa độ ô i.
+    - C_i = True  (+var): Nhân vật i là CRIMINAL.
+    - C_i = False (-var): Nhân vật i là INNOCENT.
 
-    Converts all core clue templates to CNF clauses and builds KB_t.
+    Chuyển đổi các mẫu manh mối sang mệnh đề CNF và xây dựng cơ sở tri thức KB_t.
     """
 
     def __init__(self, all_coords: list[str]):
         """
-        Initializes the deterministic variable mapping.
-        Coordinates are sorted lexicographically (e.g., A1, A2, ..., C3).
+        Khởi tạo ánh xạ biến tất định theo thứ tự từ điển (vd: A1, A2, ..., C3).
         """
         sorted_coords = sorted(all_coords)
         self.coord_to_var: dict[str, int] = {c: i + 1 for i, c in enumerate(sorted_coords)}
         self.var_to_coord: dict[int, str] = {i + 1: c for i, c in enumerate(sorted_coords)}
         self.num_primary_vars: int = len(sorted_coords)
         self.aux_var_counter: int = self.num_primary_vars + 1
-        self._aux_cache: dict[tuple, list[int]] = {}   # (clue id, label) -> stable aux variable ids
-        self._ctx: str = ""                            # id of the clue being encoded (aux key)
+        self._aux_cache: dict[tuple, list[int]] = {}   # (clue id, label) -> danh sách biến phụ ổn định
+        self._ctx: str = ""                            # id manh mối đang mã hóa (khóa cho biến phụ)
 
     def _get_var(self, coord: str) -> int:
-        """Returns the positive integer variable assigned to the given coordinate."""
+        """Trả về số nguyên dương đại diện cho biến của tọa độ."""
         return self.coord_to_var[coord]
 
 
     def encode_fact(self, target_coord: str, is_criminal: bool) -> list[list[int]]:
         """
-        FACT: A named person has a given status.
-        - Criminal: Unit clause (+var)
-        - Innocent: Unit clause (-var)
+        FACT: Khẳng định trực tiếp trạng thái của một người.
+        - Criminal: mệnh đề đơn (+var)
+        - Innocent: mệnh đề đơn (-var)
         """
         var = self._get_var(target_coord)
         return [[var if is_criminal else -var]]
 
     def encode_same(self, coord_a: str, coord_b: str) -> list[list[int]]:
         """
-        SAME: Two named people have the same status (C_a <-> C_b).
+        SAME: Hai người có cùng trạng thái (C_a <-> C_b).
         CNF: (C_a v ~C_b) ^ (~C_a v C_b)
         """
         va = self._get_var(coord_a)
@@ -52,7 +51,7 @@ class CNFEncoder:
 
     def encode_different(self, coord_a: str, coord_b: str) -> list[list[int]]:
         """
-        DIFFERENT: Two named people have different statuses (C_a xor C_b).
+        DIFFERENT: Hai người khác trạng thái (C_a xor C_b).
         CNF: (C_a v C_b) ^ (~C_a v ~C_b)
         """
         va = self._get_var(coord_a)
@@ -61,7 +60,7 @@ class CNFEncoder:
 
     def encode_implies(self, coord_a: str, coord_b: str) -> list[list[int]]:
         """
-        IMPLIES (Extension 1): If person A is criminal, then person B is criminal (C_a -> C_b).
+        IMPLIES: Nếu A là Criminal thì B là Criminal (C_a -> C_b).
         CNF: ~C_a v C_b
         """
         va = self._get_var(coord_a)
@@ -70,28 +69,24 @@ class CNFEncoder:
 
     def encode_majority(self, region_coords: list[str], is_criminal: bool = True) -> list[list[int]]:
         """
-        MAJORITY (Extension 2): Majority of people in the region satisfy the target role.
-        Equivalent to AT_LEAST(k) with k = len(region_coords) // 2 + 1.
+        MAJORITY: Đa số người trong vùng mang trạng thái mục tiêu.
+        Tương đương AT_LEAST(k) với k = len(region_coords) // 2 + 1.
         """
         k = len(region_coords) // 2 + 1
         return self.encode_at_least(region_coords, k, is_criminal)
 
     def encode_at_least(self, region_coords: list[str], k: int, is_criminal: bool = True) -> list[list[int]]:
         """
-        AT_LEAST: At least k people in the region satisfy the target role.
-        - is_criminal=True:  sum(C_i) >= k
-        - is_criminal=False: sum(~C_i) >= k
-
-        Direct combinatorial encoding:
-        In every subset of size (|R| - k + 1), at least one person must have the target status.
+        AT_LEAST: Có ít nhất k người trong vùng mang trạng thái mục tiêu.
+        Mã hóa tổ hợp: mọi tập con kích thước (|R| - k + 1) phải có ít nhất 1 người thỏa mãn.
         """
         vars_list = [self._get_var(c) for c in region_coords]
         n = len(vars_list)
 
         if k <= 0:
-            return []  # Trivially satisfied
+            return []  # Luôn thỏa mãn
         if k > n:
-            return [[]]  # Impossible (empty clause = UNSAT)
+            return [[]]  # Vô lý (mệnh đề rỗng = UNSAT)
 
         subset_size = n - k + 1
         clauses: list[list[int]] = []
@@ -102,20 +97,16 @@ class CNFEncoder:
 
     def encode_at_most(self, region_coords: list[str], k: int, is_criminal: bool = True) -> list[list[int]]:
         """
-        AT_MOST: At most k people in the region satisfy the target role.
-        - is_criminal=True:  sum(C_i) <= k
-        - is_criminal=False: sum(~C_i) <= k
-
-        Direct combinatorial encoding:
-        In every subset of size (k + 1), they cannot all simultaneously have the target status.
+        AT_MOST: Có tối đa k người trong vùng mang trạng thái mục tiêu.
+        Mã hóa tổ hợp: mọi tập con kích thước (k + 1) không thể cùng lúc mang trạng thái đó.
         """
         vars_list = [self._get_var(c) for c in region_coords]
         n = len(vars_list)
 
         if k < 0:
-            return [[]]  # Impossible (UNSAT)
+            return [[]]  # Vô lý (UNSAT)
         if k >= n:
-            return []  # Trivially satisfied
+            return []  # Luôn thỏa mãn
 
         clauses: list[list[int]] = []
         for comb in itertools.combinations(vars_list, k + 1):
@@ -125,21 +116,21 @@ class CNFEncoder:
 
     def encode_exactly(self, region_coords: list[str], k: int, is_criminal: bool = True) -> list[list[int]]:
         """
-        EXACTLY: Exactly k people in the region satisfy the target role.
+        EXACTLY: Có đúng k người trong vùng mang trạng thái mục tiêu.
         CNF: AT_LEAST(k) ^ AT_MOST(k)
         """
         return (self.encode_at_least(region_coords, k, is_criminal) +
                 self.encode_at_most(region_coords, k, is_criminal))
 
-    BIG_COST = 3000           # above this many clauses a direct (combinatorial) count encoding switches to a counter
-    MAX_BIG_CELLS = 25        # counter-based encodings (aux variables) handle regions up to a whole 5x5 board
+    BIG_COST = 3000           # Vượt ngưỡng mệnh đề này sẽ chuyển sang mã hóa bằng bộ đếm (counter)
+    MAX_BIG_CELLS = 25        # Bộ đếm (dùng biến phụ) hỗ trợ vùng lớn tối đa cả bàn 5x5
 
     @property
     def total_vars(self) -> int:
         return self.aux_var_counter - 1
 
     def _aux(self, label, n: int) -> list[int]:
-        """n fresh aux variables, stable across repeated encodings of the same clue (key: clue id + label)."""
+        """Cấp n biến phụ, giữ cố định qua các lần mã hóa cùng một manh mối."""
         key = (self._ctx, label, n)
         if key not in self._aux_cache:
             self._aux_cache[key] = list(range(self.aux_var_counter, self.aux_var_counter + n))
@@ -155,8 +146,8 @@ class CNFEncoder:
 
     def _counter(self, lits: list[int], upto: int, label) -> tuple[list, list[list[int]]]:
         """
-        Unary counter (full definitional, so it is exact): returns (s, clauses) with s[j] (j=1..upto, s[0] unused)
-        a literal that is true iff at least j of `lits` are true; None = constant False.
+        Bộ đếm đơn nguyên (định nghĩa đầy đủ): trả về (s, clauses) với s[j] (j=1..upto)
+        đúng khi và chỉ khi có ít nhất j literal trong `lits` đúng; None = hằng False.
         """
         clauses: list[list[int]] = []
         pool = iter(self._aux(("cnt", label), len(lits) * upto))
@@ -182,7 +173,7 @@ class CNFEncoder:
         return prev, clauses
 
     def _count_big(self, lits: list[int], op: str, k: int, label="c") -> list[list[int]]:
-        """AT_LEAST / AT_MOST / EXACTLY k true literals via a counter (for regions too large to enumerate)."""
+        """Mã hóa AT_LEAST / AT_MOST / EXACTLY k bằng bộ đếm cho vùng lớn."""
         n = len(lits)
         if (op in ("at_least", "exactly") and k > n) or (op in ("at_most", "exactly") and k < 0):
             return [[]]
@@ -194,7 +185,7 @@ class CNFEncoder:
         return clauses
 
     def _count_lits(self, lits: list[int], op: str, k: int, label="c") -> list[list[int]]:
-        """Count constraint on literals: combinatorial when small, counter when large."""
+        """Ràng buộc đếm trên tập literal: dùng tổ hợp khi nhỏ, dùng bộ đếm khi lớn."""
         n = len(lits)
         if self._count_cost(n, max(0, min(k, n))) <= self.BIG_COST:
             out: list[list[int]] = []
@@ -206,7 +197,7 @@ class CNFEncoder:
         return self._count_big(lits, op, k, label)
 
     def _xor_chain(self, lits: list[int], label) -> tuple[int, list[list[int]]]:
-        """Literal that is true iff an odd number of `lits` are true (chain of XOR aux variables)."""
+        """Trả về literal đúng khi số literal đúng trong `lits` là số lẻ (chuỗi XOR)."""
         cur, clauses = lits[0], []
         aux = iter(self._aux(("xor", label), len(lits)))
         for x in lits[1:]:
@@ -216,7 +207,7 @@ class CNFEncoder:
         return cur, clauses
 
     def _compare_big(self, only_a: list[str], only_b: list[str], op: str, is_criminal: bool) -> list[list[int]]:
-        """COMPARE for groups whose symmetric difference is too large for a truth table (two counters)."""
+        """Mã hóa COMPARE bằng 2 bộ đếm khi hiệu đối xứng của 2 nhóm quá lớn."""
         if op == "fewer":
             only_a, only_b, op = only_b, only_a, "more"
         m = max(len(only_a), len(only_b))
@@ -248,7 +239,7 @@ class CNFEncoder:
         return clauses + [witnesses]
 
     def _member_literals(self, members: list[list[str]], k: int, is_criminal: bool) -> tuple[list[int], list[list[int]]]:
-        """For each member group: a literal that is true iff exactly k of its people have the target role."""
+        """Tạo literal đại diện cho mỗi nhóm: đúng khi nhóm đó có đúng k người mang vai trò mục tiêu."""
         lits, clauses = [], []
         for i, cells in enumerate(members):
             if len(cells) == 1 and k in (0, 1):
@@ -263,11 +254,11 @@ class CNFEncoder:
             lits.append(a)
         return lits, clauses
 
-    MAX_TABLE_CELLS = 10      # truth-table encodings enumerate 2^n assignments of the scope
-    MAX_CLAUSES = 20000       # reject combinatorial encodings that would explode
+    MAX_TABLE_CELLS = 10      # Giới hạn số ô cho mã hóa bảng chân trị (duyệt 2^n phép gán)
+    MAX_CLAUSES = 20000       # Ngưỡng tránh bùng nổ tổ hợp mệnh đề
 
     def _truth_table(self, cells: list[str], predicate) -> list[list[int]]:
-        """One blocking clause per assignment of `cells` that violates `predicate(bits)` (bits: tuple of bool)."""
+        """Sinh mệnh đề chặn cho mỗi phép gán trên `cells` vi phạm `predicate(bits)`."""
         variables = [self._get_var(c) for c in cells]
         clauses: list[list[int]] = []
         for bits in itertools.product((False, True), repeat=len(variables)):
@@ -277,17 +268,17 @@ class CNFEncoder:
 
     @staticmethod
     def _compare_scope(groups: list[list[str]]) -> tuple[list[str], list[str], list[str]]:
-        """Shared cells cancel out when comparing counts: only the symmetric difference matters."""
+        """Loại bỏ các ô trùng nhau giữa 2 nhóm; chỉ cần xét phần sai khác."""
         a, b = set(groups[0]), set(groups[1])
         only_a, only_b = sorted(a - b), sorted(b - a)
         return only_a + only_b, only_a, only_b
 
     def encode_parity(self, cells: list[str], odd: bool, is_criminal: bool) -> list[list[int]]:
-        """PARITY: the number of people in `cells` with the target role is odd / even."""
+        """PARITY: Số người mang vai trò mục tiêu trong `cells` là chẵn hoặc lẻ."""
         return self._truth_table(cells, lambda bits: (sum(1 for b in bits if b == is_criminal) % 2 == 1) == odd)
 
     def encode_compare(self, groups: list[list[str]], op: str, is_criminal: bool) -> list[list[int]]:
-        """COMPARE: count(group A) {more, fewer, equal} count(group B), counting the target role."""
+        """COMPARE: So sánh số người mang vai trò mục tiêu giữa nhóm A và nhóm B (nhiều hơn / ít hơn / bằng)."""
         scope, only_a, only_b = self._compare_scope(groups)
         na = len(only_a)
 
@@ -298,20 +289,20 @@ class CNFEncoder:
         return self._truth_table(scope, predicate)
 
     def encode_connected(self, ordered_cells: list[str], is_criminal: bool) -> list[list[int]]:
-        """CONNECTED: no gap between two target-role people in the line (forbid s_i & ~s_j & s_k)."""
+        """CONNECTED: Những người mang vai trò mục tiêu trên dãy phải đứng liền nhau (cấm dạng có khoảng trống giữa)."""
         lits = [self._get_var(c) if is_criminal else -self._get_var(c) for c in ordered_cells]
         return [[-lits[i], lits[j], -lits[k]]
                 for i, j, k in itertools.combinations(range(len(lits)), 3)]
 
     @staticmethod
     def _part_clue(clue: Clue, index: int, part: dict) -> Clue:
-        """Build a Clue object for one part of a COMPOUND clue."""
+        """Tạo đối tượng Clue cho một thành phần con của manh mối COMPOUND."""
         return Clue(f"{clue.id}.{index + 1}", ClueType(part["type"]), "", part.get("params", {}), None, part["cells"])
 
     def validate_clue(self, clue: Clue) -> None:
         """
-        Validates clue parameters and referenced cells (Section 4.2).
-        Raises ClueValidationError("[<clue id>] <reason>") on the first problem found.
+        Kiểm tra tham số và vùng tham chiếu của manh mối.
+        Ném ClueValidationError("[<id>] <lý do>") nếu có lỗi.
         """
         def fail(reason: str):
             raise ClueValidationError(f"[{clue.id}] {reason}")
@@ -405,8 +396,7 @@ class CNFEncoder:
 
     def encode_clue(self, clue: Clue) -> list[list[int]]:
         """
-        Dispatches a Clue object to its corresponding CNF encoder method.
-        Validates the clue first (raises ClueValidationError).
+        Kiểm tra manh mối (ném ClueValidationError nếu lỗi) rồi mã hóa sang CNF.
         """
         self.validate_clue(clue)
         saved, self._ctx = self._ctx, clue.id
@@ -463,24 +453,23 @@ class CNFEncoder:
             raise ValueError(f"Unsupported clue type: {ctype}")
 
     # =========================================================================
-    # KNOWLEDGE BASE CONSTRUCTION (Section 3.3 & 4.2)
+    # XÂY DỰNG CƠ SỞ TRI THỨC KB_t
     # =========================================================================
 
     def build_kb(self, revealed_clues: list[Clue], proved_statuses: dict[str, Status]) -> tuple[list[list[int]], dict]:
         """
-        Builds the public knowledge base KB_t at deduction step t:
-        KB_t = CNF(revealed clues) ^ (unit clauses for proved verdicts).
+        Xây dựng cơ sở tri thức công khai KB_t tại bước suy diễn t:
+        KB_t = CNF(các manh mối đã mở) ^ (mệnh đề đơn của các ô đã biết).
 
-        Returns:
-            Tuple of (kb_clauses, stats_dictionary).
+        Trả về: (danh sách mệnh đề KB, thống kê số biến/mệnh đề).
         """
         kb_clauses: list[list[int]] = []
 
-        # 1. Add CNF clauses from all revealed clues
+        # 1. Thêm mệnh đề CNF từ các manh mối đã mở
         for clue in revealed_clues:
             kb_clauses.extend(self.encode_clue(clue))
 
-        # 2. Add unit clauses for all proved verdicts
+        # 2. Thêm mệnh đề đơn cho các ô đã biết trạng thái
         for coord, status in proved_statuses.items():
             var = self._get_var(coord)
             if status == Status.CRIMINAL :
@@ -496,14 +485,13 @@ class CNFEncoder:
         return kb_clauses, stats
 
     # =========================================================================
-    # DIRECT SEMANTIC EVALUATOR (Section 4.2)
+    # ĐÁNH GIÁ NGỮ NGHĨA TRỰC TIẾP
     # =========================================================================
 
     def evaluate_clue_semantically(self, clue: Clue, assignment: dict[str, bool]) -> bool:
         """
-        Direct semantic evaluator.
-        Given a complete assignment (coord -> True if Criminal, False if Innocent),
-        evaluates whether the clue holds without calling the CNF encoder or solver.
+        Đánh giá trực tiếp manh mối đúng hay sai theo phép gán `assignment`
+        (coord -> True nếu Criminal, False nếu Innocent) mà không qua CNF hay solver.
         """
         ctype = clue.clue_type.upper()
         cells = clue.referenced_cells
