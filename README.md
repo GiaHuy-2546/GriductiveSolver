@@ -51,16 +51,6 @@ Kiến trúc phân tách rành mạch hai vai trò độc lập theo đúng đ�
 
 ---
 
-## ✨ Điểm nổi bật của Giao diện (React + Vite)
-
-- 🎴 **Thẻ bài xúc giác bo góc sang trọng:** Bo góc mượt mà (`22px`), mặt trước là giấy trắng kem vintage (`Warm Parchment`), mặt sau đổi màu sống động theo hồ sơ — **Xanh ngọc** cho Vô tội và **Đỏ thắm** cho Tội phạm.
-- 🔄 **Hiệu ứng lật bài 3D chuẩn xác:** Thẻ chỉ lật mở 3D khi người chơi đưa ra phán đoán đúng; khi bấm vào thẻ đã mở để soi manh mối, thẻ chỉ dãn nở nhẹ nhàng (`gentle pulse`) kèm highlight vùng tác động mà không lật lại.
-- 💡 **Popup Manh Mối Thông Minh:** Nút **Gợi ý** mở popup giải thích rõ ràng căn cứ suy luận logic mà không ép người chơi phải mở sẵn bảng chọn phán đoán.
-- 🏆 **Chế độ xem lại bàn cờ sau chiến thắng:** Khi phá án thành công, người chơi có thể bấm *"Xem lại đáp án"* để thoải mái khám phá bàn cờ, sau đó bấm *"Qua màn tiếp theo"* bất cứ lúc nào.
-- 🎨 **Bộ 25 Avatar độc bản từ A đến Y:** Chuẩn hóa 25 nhân vật cố định theo bảng chữ cái (Alice, Bob, Clara, David, ..., Xander, Yara) kèm vector fallback sắc nét.
-- 🌓 **Đầy đủ Light/Dark Theme & Âm thanh Web Audio API:** Chuyển đổi giao diện Sáng / Tối và song ngữ Việt / Anh tức thì.
-
----
 
 ## 📁 Cấu trúc thư mục
 
@@ -181,14 +171,3 @@ Kết quả xuất tự động ra thư mục `experiments/results/`:
 - `algo_vuong_hao.csv`: Thuật giải Vương Hạo (Wang's algorithm / Sequent Calculus).
 - `algo_vuong_hao_wave.csv`: Thuật giải Vương Hạo chế độ đợt.
 - `all_comparisons.csv`: Hợp nhất toàn bộ ma trận so sánh.
-
----
-
-## 🌐 Hướng dẫn Triển khai (Deploy)
-
-Dự án đã được cấu hình tối ưu để triển khai trực tuyến hoàn toàn miễn phí:
-- **Backend:** Triển khai lên **Render** (Python Web Service) với lệnh chạy:
-  `uvicorn server:app --host 0.0.0.0 --port $PORT`
-- **Frontend:** Triển khai lên **Vercel** (Vite Preset, Root Directory: `frontend`) kết nối với Backend thông qua biến môi trường `VITE_API_URL`.
-
-👉 *Xem hướng dẫn từng bước chi tiết tại file [DEPLOYMENT.md](DEPLOYMENT.md).*
